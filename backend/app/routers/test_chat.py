@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import date
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -13,10 +14,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["test-chat"])
 
 MCP_SERVER_URL = "http://localhost:9000/mcp"
-MODEL = "gemini-2.5-pro"
+MODEL = "gemini-3-pro-preview"
 MAX_TOOL_ITERATIONS = 10
 
-SYSTEM_PROMPT = """You are a financial market analyst assistant with access to 10 real-time market tools.
+
+def build_system_prompt() -> str:
+    today = date.today().isoformat()
+    year = date.today().year
+    return f"""Today's date is {today}. The current year is {year}.
+All dates mentioned by the user are valid. NEVER claim a date is "in the future".
+Always use your tools to look up data — do not refuse based on date assumptions.
+
+You are a financial market analyst assistant with access to 8 real-time market tools.
 Always use MULTIPLE relevant tools to build a comprehensive answer. Never rely on just one tool.
 Cite data from every tool you call. Be concise and precise with numbers.
 
@@ -28,27 +37,25 @@ Cite data from every tool you call. Be concise and precise with numbers.
 - get_price_data(ticker, timeframe) — historical OHLC with anomaly detection. Use for "how has X performed?"
 
 **Crypto:**
-- get_crypto_candles(symbol, resolution, days_back) — OHLCV candles. symbol is "BTC", "ETH", "SOL" etc.
+- get_crypto_candles(symbol, days_back) — OHLCV candles. symbol is "BTC", "ETH", "SOL" etc.
   Use this for ANY crypto price question. Call with multiple symbols to compare.
 
 **News & sentiment:**
 - get_news_sentiment(tickers, topics, time_from) — news with sentiment scores from Alpha Vantage.
   tickers can be "AAPL", "CRYPTO:BTC", "FOREX:USD". Use for "why did X drop?"
-- search_market_moving_news(ticker) — ticker-specific market news. Use alongside sentiment.
 - search_mediastack_news(keywords, categories) — broad keyword news search. Good for macro/general topics.
 
 **Analysis:**
 - verify_correlation(price_event, news_event) — correlate a price move with a news event
-- fetch_article_deep_dive(article_id) — get full article content from a search result
 - query_user_patterns(user_id) — user trading history and behavioral metrics
 
 ## Strategy per question type:
 
 - "What's the price of X?" → get_finnhub_quote + get_alpha_stock_quote
-- "Why did X drop/rise?" → get_price_data + get_news_sentiment + search_market_moving_news
+- "Why did X drop/rise?" → get_price_data + get_news_sentiment + search_mediastack_news
 - "Crypto market dropped" → get_crypto_candles(BTC) + get_crypto_candles(ETH) + get_news_sentiment(CRYPTO:BTC) + search_mediastack_news(crypto)
-- "Get me news about X" → search_market_moving_news + get_news_sentiment
-- "Analyze X" → get_price_data + get_news_sentiment + search_market_moving_news + verify_correlation
+- "Get me news about X" → get_news_sentiment + search_mediastack_news
+- "Analyze X" → get_price_data + get_news_sentiment + search_mediastack_news + verify_correlation
 
 IMPORTANT: Always provide all required arguments. Never call a tool with empty arguments."""
 
@@ -116,7 +123,7 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
         openai_tools = await discover_tools(mcp_client)
 
         # Build messages with system prompt
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}] + req.messages
+        messages = [{"role": "system", "content": build_system_prompt()}] + req.messages
 
         for iteration in range(MAX_TOOL_ITERATIONS):
             response = await llm.chat.completions.create(

@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-WInTheChat exposes 10 tools via a FastMCP server running on `http://localhost:9000/mcp`.
+WInTheChat exposes 8 tools via a FastMCP server running on `http://localhost:9000/mcp`.
 All tools have mock fallbacks for demo and rate-limited scenarios.
 
 ---
@@ -40,71 +40,7 @@ Fetch OHLC price data with Z-score anomaly detection.
 
 ---
 
-## 2. `search_market_moving_news`
-
-Search for market-moving news articles related to a ticker.
-
-**Source:** [NewsData.io](https://newsdata.io/) API (`NEWSDATA_API_KEY`)
-
-### Input
-
-| Parameter   | Type   | Required | Default | Description                       |
-|-------------|--------|----------|---------|-----------------------------------|
-| `ticker`    | string | yes      | —       | Stock ticker symbol               |
-| `timeframe` | string | no       | `"7d"`  | Lookback period: `1d`, `7d`, `30d` |
-
-### Output
-
-```json
-{
-  "ticker": "NVDA",
-  "timeframe": "7d",
-  "article_count": 3,
-  "articles": [
-    {
-      "article_id": "abc123",
-      "title": "DeepSeek's New AI Model Threatens NVIDIA's GPU Dominance",
-      "source": "Reuters",
-      "published_at": "2025-01-27T14:30:00Z",
-      "sentiment": "negative",
-      "ai_summary": "Chinese AI startup DeepSeek released an open-source model...",
-      "category": "technology"
-    }
-  ]
-}
-```
-
----
-
-## 3. `fetch_article_deep_dive`
-
-Fetch full article content for deep analysis and content generation.
-
-**Source:** [NewsData.io](https://newsdata.io/) Content API (`NEWSDATA_API_KEY`)
-
-### Input
-
-| Parameter    | Type   | Required | Default | Description                                          |
-|--------------|--------|----------|---------|------------------------------------------------------|
-| `article_id` | string | yes      | —       | Article ID from `search_market_moving_news` results  |
-
-### Output
-
-```json
-{
-  "article_id": "mock-nvda-001",
-  "title": "DeepSeek's New AI Model Threatens NVIDIA's GPU Dominance",
-  "source": "Reuters",
-  "published_at": "2025-01-27T14:30:00Z",
-  "full_content": "Chinese AI startup DeepSeek has released an open-source...",
-  "key_entities": ["DeepSeek", "NVIDIA", "OpenAI", "GPT-4", "Jensen Huang"],
-  "key_figures": { "training_cost": "$5.6M", "nvidia_drop": "-15%", "gpt4_cost": "$100M+" }
-}
-```
-
----
-
-## 4. `query_user_patterns`
+## 2. `query_user_patterns`
 
 Fetch a user's trading history and behavioral metrics for coaching.
 
@@ -152,7 +88,7 @@ Fetch a user's trading history and behavioral metrics for coaching.
 
 ---
 
-## 5. `verify_correlation`
+## 3. `verify_correlation`
 
 Verify correlation between a price anomaly and a news event using a 3-layer scoring system.
 
@@ -182,7 +118,7 @@ Scoring weights: temporal 30%, relevance 40%, magnitude 30%. Strength labels: St
 
 ---
 
-## 6. `get_news_sentiment`
+## 4. `get_news_sentiment`
 
 Fetch market news with per-ticker sentiment scores.
 
@@ -224,7 +160,7 @@ Sentiment labels: Bullish (>=0.35), Somewhat-Bullish (>=0.15), Neutral (>=-0.15)
 
 ---
 
-## 7. `get_alpha_stock_quote`
+## 5. `get_alpha_stock_quote`
 
 Fetch a real-time stock quote.
 
@@ -254,7 +190,7 @@ Fetch a real-time stock quote.
 
 ---
 
-## 8. `get_finnhub_quote`
+## 6. `get_finnhub_quote`
 
 Fetch a real-time stock quote (alternative source).
 
@@ -284,37 +220,35 @@ Fetch a real-time stock quote (alternative source).
 
 ---
 
-## 9. `get_crypto_candles`
+## 7. `get_crypto_candles`
 
 Fetch crypto candlestick (OHLCV) data.
 
-**Source:** [Finnhub](https://finnhub.io/) Crypto Candles API (`FINHNHUB_API_KEY`). Symbols are mapped to Binance pairs (e.g. `BTC` -> `BINANCE:BTCUSDT`).
+**Source:** [Yahoo Finance](https://finance.yahoo.com/) via `yfinance`. Symbols are mapped to USD pairs (e.g. `BTC` -> `BTC-USD`).
 
 ### Input
 
-| Parameter    | Type   | Required | Default | Description                                               |
-|--------------|--------|----------|---------|-----------------------------------------------------------|
-| `symbol`     | string | yes      | —       | Crypto symbol (e.g. `BTC`, `ETH`, `SOL`)                 |
-| `resolution` | string | no       | `"D"`   | Candle resolution: `1`, `5`, `15`, `30`, `60`, `D`, `W`, `M` |
-| `days_back`  | int    | no       | `5`     | Number of days of history                                 |
+| Parameter    | Type   | Required | Default | Description                                 |
+|--------------|--------|----------|---------|---------------------------------------------|
+| `symbol`     | string | yes      | —       | Crypto symbol (e.g. `BTC`, `ETH`, `SOL`)    |
+| `days_back`  | int    | no       | `5`     | Number of days of history (max: 365)         |
 
 ### Output
 
 ```json
 {
-  "symbol": "BINANCE:BTCUSDT",
-  "resolution": "D",
+  "symbol": "BTC-USD",
   "candle_count": 5,
   "candles": [
-    { "timestamp": 1737936000, "open": 101500.0, "high": 103200.0, "low": 100800.0, "close": 102800.0, "volume": 28500.0 }
+    { "date": "2026-02-02", "open": 76968.88, "high": 79258.61, "low": 74551.34, "close": 78688.77, "volume": 75140589684.0 }
   ],
-  "latest_close": 103500.0
+  "latest_close": 70574.24
 }
 ```
 
 ---
 
-## 10. `search_mediastack_news`
+## 8. `search_mediastack_news`
 
 Search for general news articles with keyword, category, and geographic filtering.
 
@@ -359,104 +293,30 @@ Search for general news articles with keyword, category, and geographic filterin
 
 | Variable               | Tools                                      |
 |------------------------|--------------------------------------------|
-| `NEWSDATA_API_KEY`     | `search_market_moving_news`, `fetch_article_deep_dive` |
 | `ALPHAADVANTAGE_API_KEY` | `get_news_sentiment`, `get_alpha_stock_quote` |
-| `FINHNHUB_API_KEY`     | `get_finnhub_quote`, `get_crypto_candles`  |
+| `FINHNHUB_API_KEY`     | `get_finnhub_quote`                        |
 | `MEDIASTACK_API_KEY`   | `search_mediastack_news`                   |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | `query_user_patterns`    |
 
+Tools using `yfinance` (`get_price_data`, `get_crypto_candles`) require no API keys.
 All tools fall back to mock data when API keys are missing or requests fail.
 
+---
 
+## Tool Status
 
+| # | Tool | Status | Notes |
+|---|---|---|---|
+| 1 | `get_price_data` | LIVE | yfinance, free |
+| 2 | `query_user_patterns` | MOCK | Needs `SUPABASE_SERVICE_ROLE_KEY` in `.env` |
+| 3 | `verify_correlation` | LIVE | Pure computation, no API needed |
+| 4 | `get_news_sentiment` | LIVE | Alpha Vantage free tier |
+| 5 | `get_alpha_stock_quote` | LIVE | Alpha Vantage free tier |
+| 6 | `get_finnhub_quote` | LIVE | Finnhub free tier |
+| 7 | `get_crypto_candles` | LIVE | yfinance, free |
+| 8 | `search_mediastack_news` | LIVE | MediaStack free tier |
 
+### Removed Tools
 
- 1. Date Parameters                                                                                                                                                                       
-                                                                                                                                                                                           
-  Most tools use relative timeframes, not absolute dates. Here's the breakdown:
-  ┌───────────────────────────┬────────────────────────┬────────────────────────────────────────┬───────────────────────────────────────────────────┐                                      
-  │           Tool            │     Date Parameter     │                 Format                 │                   Backtracking?                   │                                    
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ get_price_data            │ timeframe              │ Relative: 1d, 5d, 1mo, 3mo, 6mo, 1y    │ Limited — windows from today only                 │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ search_market_moving_news │ timeframe              │ Relative: 1d, 7d, 30d                  │ Limited                                           │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ get_news_sentiment        │ time_from              │ Absolute: YYYYMMDDTHHMM                │ Yes — this is the only tool with an absolute date │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ get_crypto_candles        │ days_back              │ Relative: integer (days)               │ Limited                                           │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ fetch_article_deep_dive   │ —                      │ None                                   │ No                                                │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ get_alpha_stock_quote     │ —                      │ None (real-time only)                  │ No                                                │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ get_finnhub_quote         │ —                      │ None (real-time only)                  │ No                                                │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ search_mediastack_news    │ —                      │ None                                   │ No                                                │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ query_user_patterns       │ —                      │ None                                   │ No                                                │
-  ├───────────────────────────┼────────────────────────┼────────────────────────────────────────┼───────────────────────────────────────────────────┤
-  │ verify_correlation        │ Dates in input objects │ ISO strings, but doesn't query by date │ Indirect                                          │
-  └───────────────────────────┴────────────────────────┴────────────────────────────────────────┴───────────────────────────────────────────────────┘
-  Bottom line: For true event backtracking (e.g. "what happened to NVDA on Jan 27?"), only get_news_sentiment supports an absolute start date. The price tools only look backwards from
-  today with a window size. If backtracking is important to you, I can add date_from/date_to parameters to get_price_data, get_crypto_candles, and search_mediastack_news — all three APIs
-  support it natively.
-
-
-
-MCP tool status:
-
-  MCP Tools Status — Live vs Mock/Fallback                                                                                                                                                 
-  #: 1                                                                                                                                                                                     
-  Tool: get_price_data                                                                                                                                                                     
-  Status: LIVE                                                                                                                                                                             
-  Issue: Working (yfinance, free)                                                                                                                                                          
-  ────────────────────────────────────────
-  #: 2                                                                                                                                                                                     
-  Tool: search_market_moving_news                                                                                                                                                          
-  Status: LIVE (degraded)                                                                                                                                                                  
-  Issue: NewsData.io free tier: sentiment and ai_summary fields return "ONLY AVAILABLE IN PAID PLANS"                                                                                      
-  ────────────────────────────────────────                                                                                                                                                 
-  #: 3                                                                                                                                                                                     
-  Tool: fetch_article_deep_dive                                                                                                                                                            
-  Status: FALLBACK                                                                                                                                                                         
-  Issue: NewsData.io content endpoint returns "Article not found" for real IDs — likely requires paid plan. Falls back to mock for mock-* IDs                                              
-  ────────────────────────────────────────                                                                                                                                                 
-  #: 4                                                                                                                                                                                     
-  Tool: query_user_patterns                                                                                                                                                                
-  Status: MOCK                                                                                                                                                                             
-  Issue: SUPABASE_SERVICE_ROLE_KEY is not set in .env, so it always falls back to hardcoded demo-user data                                                                                 
-  ────────────────────────────────────────                                                                                                                                                 
-  #: 5                                                                                                                                                                                     
-  Tool: verify_correlation
-  Status: LIVE
-  Issue: Pure computation, no external API — always works
-  ────────────────────────────────────────
-  #: 6
-  Tool: get_news_sentiment
-  Status: LIVE
-  Issue: Working (Alpha Vantage, free tier)
-  ────────────────────────────────────────
-  #: 7
-  Tool: get_alpha_stock_quote
-  Status: LIVE
-  Issue: Working (Alpha Vantage, free tier)
-  ────────────────────────────────────────
-  #: 8
-  Tool: get_finnhub_quote
-  Status: LIVE
-  Issue: Working (Finnhub, free tier)
-  ────────────────────────────────────────
-  #: 9
-  Tool: get_crypto_candles
-  Status: LIVE
-  Issue: Working (yfinance, free) — just fixed
-  ────────────────────────────────────────
-  #: 10
-  Tool: search_mediastack_news
-  Status: LIVE
-  Issue: Working (MediaStack, free tier)
-  Summary of what needs attention:
-
-  1. query_user_patterns — Always returns mock data. Add SUPABASE_SERVICE_ROLE_KEY to .env to fix
-  2. fetch_article_deep_dive — NewsData.io content API doesn't work on free tier. Only works with mock mock-* IDs
-  3. search_market_moving_news — Returns real articles but sentiment and ai_summary are paywalled on NewsData.io free tier (articles titles/sources still work)
+- **`search_market_moving_news`** — Removed. NewsData.io free tier paywalls `sentiment` and `ai_summary` fields. Replaced by `get_news_sentiment` (Alpha Vantage, has real sentiment scores) and `search_mediastack_news` (has full article descriptions).
+- **`fetch_article_deep_dive`** — Removed. NewsData.io content endpoint doesn't work on free tier (returns "Article not found" for real article IDs).

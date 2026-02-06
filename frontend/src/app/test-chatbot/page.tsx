@@ -59,7 +59,7 @@ export default function TestChatbotPage() {
     {
       role: "assistant",
       content:
-        "I'm a market assistant with access to 10 tools: price data, news sentiment, stock quotes, crypto candles, and more. Ask me anything!",
+        "I'm a market assistant with access to 8 tools: stock quotes, crypto candles, news sentiment, price analysis, and more. Ask me anything!",
     },
   ]);
   const [input, setInput] = useState("");
@@ -118,7 +118,7 @@ export default function TestChatbotPage() {
         </h1>
         <p className="text-xs text-[var(--muted)]">
           LLM chat with live MCP tool access &middot; {" "}
-          <span className="font-mono">gemini-2.5-pro</span>
+          <span className="font-mono">gemini-3-pro-preview</span>
         </p>
       </div>
 
