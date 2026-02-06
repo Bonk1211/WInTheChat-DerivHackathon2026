@@ -1,7 +1,10 @@
 """Shared Gemini LLM client via OpenAI-compatible API."""
 
 import os
+from dotenv import load_dotenv
 from openai import AsyncOpenAI
+
+load_dotenv()
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 MODEL = "gemini-2.0-flash"

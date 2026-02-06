@@ -1,8 +1,8 @@
 """Finnhub tools: Stock Quote & Crypto Candles."""
 
 import os
-import time
 import httpx
+import yfinance as yf
 
 FINNHUB_BASE = "https://finnhub.io/api/v1"
 
@@ -107,66 +107,49 @@ async def get_finnhub_quote(ticker: str) -> dict:
 
 async def get_crypto_candles(
     symbol: str,
-    resolution: str = "D",
     days_back: int = 5,
 ) -> dict:
-    """Fetch crypto candlestick (OHLCV) data from Finnhub.
+    """Fetch crypto candlestick (OHLCV) data via Yahoo Finance.
 
     Args:
-        symbol: Crypto symbol (e.g. "BTC", "ETH", "SOL"). Mapped to BINANCE pairs automatically.
-        resolution: Candle resolution - 1, 5, 15, 30, 60, D, W, M (default: D for daily)
-        days_back: Number of days of history to fetch (default: 5)
+        symbol: Crypto symbol (e.g. "BTC", "ETH", "SOL", "DOGE")
+        days_back: Number of days of history to fetch (default: 5, max: 365)
 
     Returns:
         Dict with OHLCV candles, symbol info, and latest closing price
     """
-    api_key = os.getenv("FINHNHUB_API_KEY", "")
-
-    # Map common symbols to Finnhub exchange format
     symbol_upper = symbol.upper()
-    exchange_symbol = f"BINANCE:{symbol_upper}USDT"
+    yf_ticker = f"{symbol_upper}-USD"
 
-    if api_key:
-        try:
-            now = int(time.time())
-            from_ts = now - (days_back * 86400)
+    # Use exact day count as yfinance period (e.g. "7d", "30d")
+    period = f"{days_back}d"
 
-            params = {
-                "symbol": exchange_symbol,
-                "resolution": resolution,
-                "from": from_ts,
-                "to": now,
-                "token": api_key,
-            }
+    try:
+        ticker = yf.Ticker(yf_ticker)
+        hist = ticker.history(period=period)
 
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(f"{FINNHUB_BASE}/crypto/candle", params=params)
-                resp.raise_for_status()
-                data = resp.json()
+        if hist.empty:
+            raise ValueError(f"No data for {yf_ticker}")
 
-            if data.get("s") == "ok":
-                candles = []
-                for i in range(len(data.get("t", []))):
-                    candles.append({
-                        "timestamp": data["t"][i],
-                        "open": data["o"][i],
-                        "high": data["h"][i],
-                        "low": data["l"][i],
-                        "close": data["c"][i],
-                        "volume": data["v"][i],
-                    })
+        candles = []
+        for date, row in hist.iterrows():
+            candles.append({
+                "date": date.strftime("%Y-%m-%d"),
+                "open": round(float(row["Open"]), 2),
+                "high": round(float(row["High"]), 2),
+                "low": round(float(row["Low"]), 2),
+                "close": round(float(row["Close"]), 2),
+                "volume": round(float(row["Volume"]), 2),
+            })
 
-                return {
-                    "symbol": exchange_symbol,
-                    "resolution": resolution,
-                    "candle_count": len(candles),
-                    "candles": candles,
-                    "latest_close": candles[-1]["close"] if candles else 0,
-                }
-        except Exception:
-            pass
-
-    # Mock fallback
-    if symbol_upper in MOCK_CRYPTO_CANDLES:
-        return MOCK_CRYPTO_CANDLES[symbol_upper]
-    return MOCK_CRYPTO_CANDLES["BTC"] | {"symbol": exchange_symbol}
+        return {
+            "symbol": yf_ticker,
+            "candle_count": len(candles),
+            "candles": candles,
+            "latest_close": candles[-1]["close"] if candles else 0,
+        }
+    except Exception:
+        # Mock fallback
+        if symbol_upper in MOCK_CRYPTO_CANDLES:
+            return MOCK_CRYPTO_CANDLES[symbol_upper]
+        return MOCK_CRYPTO_CANDLES["BTC"] | {"symbol": yf_ticker}

@@ -1,0 +1,226 @@
+"""Test chatbot endpoint with LLM + MCP tool calling."""
+
+import json
+import logging
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+from fastmcp import Client
+from backend.app.services.llm import get_llm_client
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["test-chat"])
+
+MCP_SERVER_URL = "http://localhost:9000/mcp"
+MODEL = "gemini-2.5-pro"
+MAX_TOOL_ITERATIONS = 10
+
+SYSTEM_PROMPT = """You are a financial market analyst assistant with access to 10 real-time market tools.
+Always use MULTIPLE relevant tools to build a comprehensive answer. Never rely on just one tool.
+Cite data from every tool you call. Be concise and precise with numbers.
+
+## Your Tools — use the RIGHT ones for each question:
+
+**Stock prices:**
+- get_finnhub_quote(ticker) — real-time quote (price, change, high/low). Use for "what's the price of X?"
+- get_alpha_stock_quote(ticker) — alternative real-time quote from Alpha Vantage
+- get_price_data(ticker, timeframe) — historical OHLC with anomaly detection. Use for "how has X performed?"
+
+**Crypto:**
+- get_crypto_candles(symbol, resolution, days_back) — OHLCV candles. symbol is "BTC", "ETH", "SOL" etc.
+  Use this for ANY crypto price question. Call with multiple symbols to compare.
+
+**News & sentiment:**
+- get_news_sentiment(tickers, topics, time_from) — news with sentiment scores from Alpha Vantage.
+  tickers can be "AAPL", "CRYPTO:BTC", "FOREX:USD". Use for "why did X drop?"
+- search_market_moving_news(ticker) — ticker-specific market news. Use alongside sentiment.
+- search_mediastack_news(keywords, categories) — broad keyword news search. Good for macro/general topics.
+
+**Analysis:**
+- verify_correlation(price_event, news_event) — correlate a price move with a news event
+- fetch_article_deep_dive(article_id) — get full article content from a search result
+- query_user_patterns(user_id) — user trading history and behavioral metrics
+
+## Strategy per question type:
+
+- "What's the price of X?" → get_finnhub_quote + get_alpha_stock_quote
+- "Why did X drop/rise?" → get_price_data + get_news_sentiment + search_market_moving_news
+- "Crypto market dropped" → get_crypto_candles(BTC) + get_crypto_candles(ETH) + get_news_sentiment(CRYPTO:BTC) + search_mediastack_news(crypto)
+- "Get me news about X" → search_market_moving_news + get_news_sentiment
+- "Analyze X" → get_price_data + get_news_sentiment + search_market_moving_news + verify_correlation
+
+IMPORTANT: Always provide all required arguments. Never call a tool with empty arguments."""
+
+
+class ChatRequest(BaseModel):
+    messages: list[dict]
+
+
+class ToolCallLog(BaseModel):
+    name: str
+    arguments: dict
+    result: dict | list | str
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    tool_calls: list[ToolCallLog]
+
+
+def _enrich_schema(schema: dict) -> dict:
+    """Ensure the schema has 'additionalProperties': false for Gemini compatibility."""
+    schema = dict(schema)
+    if "additionalProperties" not in schema:
+        schema["additionalProperties"] = False
+    return schema
+
+
+async def discover_tools(client: Client) -> list[dict]:
+    """List MCP tools and convert to OpenAI function-calling format."""
+    tools = await client.list_tools()
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": t.description or "",
+                "parameters": _enrich_schema(t.inputSchema),
+            },
+        }
+        for t in tools
+    ]
+
+
+async def execute_tool(client: Client, name: str, arguments: dict) -> dict | list | str:
+    """Call an MCP tool and return parsed result."""
+    result = await client.call_tool(name, arguments)
+    # fastmcp 2.x: result is CallToolResult with .content list of ContentBlocks
+    if result.content and hasattr(result.content[0], "text"):
+        try:
+            return json.loads(result.content[0].text)
+        except (json.JSONDecodeError, IndexError):
+            return result.content[0].text
+    return {}
+
+
+@router.post("/test-chat")
+async def test_chat(req: ChatRequest) -> ChatResponse:
+    """Chat endpoint that uses LLM with MCP tool access."""
+
+    llm = get_llm_client()
+    tool_call_log: list[ToolCallLog] = []
+
+    async with Client(MCP_SERVER_URL) as mcp_client:
+        # Discover all available MCP tools
+        openai_tools = await discover_tools(mcp_client)
+
+        # Build messages with system prompt
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}] + req.messages
+
+        for iteration in range(MAX_TOOL_ITERATIONS):
+            response = await llm.chat.completions.create(
+                model=MODEL,
+                messages=messages,
+                tools=openai_tools if openai_tools else None,
+            )
+
+            choice = response.choices[0]
+
+            # If no tool calls, we have the final answer
+            if not choice.message.tool_calls:
+                reply = choice.message.content or ""
+                # If reply is empty but we have tool results, ask LLM to summarize
+                if not reply and tool_call_log:
+                    messages.append({"role": "assistant", "content": ""})
+                    messages.append({
+                        "role": "user",
+                        "content": "Please summarize the tool results above and answer my original question.",
+                    })
+                    summary = await llm.chat.completions.create(
+                        model=MODEL,
+                        messages=messages,
+                    )
+                    reply = summary.choices[0].message.content or "I gathered data but couldn't generate a summary."
+                return ChatResponse(reply=reply, tool_calls=tool_call_log)
+
+            # Append assistant message with tool calls
+            # Clean null values that Gemini API rejects ("Value is not a struct: null")
+            msg_dict = choice.message.model_dump(exclude_none=True)
+            if "tool_calls" in msg_dict:
+                for tc_dict in msg_dict["tool_calls"]:
+                    tc_dict.pop("index", None)
+                    if "function" in tc_dict:
+                        tc_dict["function"] = {
+                            k: v for k, v in tc_dict["function"].items() if v is not None
+                        }
+            messages.append(msg_dict)
+
+            # Execute each tool call
+            for tc in choice.message.tool_calls:
+                raw_args = tc.function.arguments
+                logger.info(f"[iter {iteration}] Tool call: {tc.function.name}({raw_args})")
+
+                try:
+                    args = json.loads(raw_args) if raw_args else {}
+                except json.JSONDecodeError:
+                    args = {}
+
+                # Skip tool calls with empty args when required params exist
+                tool_def = next(
+                    (t for t in openai_tools if t["function"]["name"] == tc.function.name),
+                    None,
+                )
+                required = (tool_def or {}).get("function", {}).get("parameters", {}).get("required", [])
+
+                if required and not args:
+                    result = {
+                        "error": f"Missing required arguments: {required}. "
+                        f"You must provide these parameters when calling {tc.function.name}."
+                    }
+                    logger.warning(f"Skipping {tc.function.name}: empty args, required={required}")
+                else:
+                    try:
+                        result = await execute_tool(mcp_client, tc.function.name, args)
+                    except Exception as e:
+                        result = {"error": str(e)}
+
+                tool_call_log.append(
+                    ToolCallLog(name=tc.function.name, arguments=args, result=result)
+                )
+
+                # Append tool result for next LLM call
+                result_str = json.dumps(result) if not isinstance(result, str) else result
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": result_str,
+                    }
+                )
+
+            # If we've seen 3+ consecutive errors with the same tool, break early
+            recent_errors = tool_call_log[-3:]
+            if (
+                len(recent_errors) >= 3
+                and all("error" in (tc.result if isinstance(tc.result, dict) else {}) for tc in recent_errors)
+                and len(set(tc.name for tc in recent_errors)) == 1
+            ):
+                logger.warning("Breaking: 3 consecutive errors on same tool")
+                # Ask the LLM to respond without tools
+                messages.append({
+                    "role": "user",
+                    "content": "The tool calls are failing. Please respond with what you know without using tools.",
+                })
+                fallback = await llm.chat.completions.create(
+                    model=MODEL,
+                    messages=messages,
+                )
+                reply = fallback.choices[0].message.content or "I had trouble using my tools. Please try rephrasing your question."
+                return ChatResponse(reply=reply, tool_calls=tool_call_log)
+
+    # Safety: if we exhaust iterations, return what we have
+    return ChatResponse(
+        reply="I used several tools but couldn't finalize an answer. Here's what I found so far.",
+        tool_calls=tool_call_log,
+    )

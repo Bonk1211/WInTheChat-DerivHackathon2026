@@ -61,6 +61,17 @@ export function sendChatMessage(userId: string, message: string) {
   });
 }
 
+// Test Chat (LLM + MCP tools)
+export function sendTestChat(messages: { role: string; content: string }[]) {
+  return request<{
+    reply: string;
+    tool_calls: { name: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[];
+  }>("/api/test-chat", {
+    method: "POST",
+    body: JSON.stringify({ messages }),
+  });
+}
+
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);
