@@ -1,0 +1,26 @@
+[project]
+name = "winthechat-fastmcp"
+version = "0.1.0"
+description = "FastMCP Tool Server for WInTheChat"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.0",
+    "yfinance>=0.2.40",
+    "numpy>=1.26",
+    "supabase>=2.0",
+    "newsdataapi>=0.1",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["fastmcp_server"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"tools" = "fastmcp_server/tools"
+"utils" = "fastmcp_server/utils"
+"server.py" = "fastmcp_server/server.py"

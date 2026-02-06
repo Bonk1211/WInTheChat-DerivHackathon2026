@@ -1,0 +1,14 @@
+[project]
+name = "winthechat"
+version = "0.1.0"
+description = "Intelligent Trading Analyst - Deriv AI Hackathon"
+requires-python = ">=3.11"
+
+[tool.uv.workspace]
+members = ["backend", "fastmcp_server", "langgraph_agent"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.4.0",
+    "pytest>=8.0",
+]

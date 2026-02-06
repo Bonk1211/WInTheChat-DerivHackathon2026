@@ -1,0 +1,100 @@
+// Shared TypeScript interfaces
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  balance: number;
+}
+
+export interface Trade {
+  id: string;
+  user_id: string;
+  ticker: string;
+  action: "buy" | "sell";
+  amount: number;
+  entry_price: number;
+  exit_price?: number;
+  pnl?: number;
+  emotional_tag?: "revenge_trade" | "panic_sell" | "fomo_buy" | "disciplined";
+  news_context?: string;
+  created_at: string;
+}
+
+export interface PricePoint {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface AnomalyResult {
+  zscore: number;
+  mean: number;
+  std: number;
+  is_anomaly: boolean;
+}
+
+export interface PriceData {
+  ticker: string;
+  timeframe: string;
+  prices: PricePoint[];
+  anomaly: AnomalyResult;
+  latest_price: number;
+  change_pct: number;
+}
+
+export interface NewsArticle {
+  article_id: string;
+  title: string;
+  source: string;
+  published_at: string;
+  sentiment: "positive" | "negative" | "neutral";
+  ai_summary: string;
+  category: string;
+}
+
+export interface CorrelationResult {
+  correlation_score: number;
+  strength: "Strong" | "Moderate" | "Weak";
+  temporal_score: number;
+  relevance_score: number;
+  magnitude_score: number;
+  justification: string;
+}
+
+export interface ContentDraft {
+  id: string;
+  ticker: string;
+  event_summary: string;
+  correlation_score: number;
+  correlation_justification: string;
+  platform: "x" | "linkedin";
+  persona: "buffett" | "trump" | "burry";
+  content: string;
+  status: "pending" | "approved" | "declined";
+  analysis_context?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface BehavioralMetrics {
+  avg_loss_after_news_event: number;
+  revenge_trade_probability: number;
+  panic_sell_threshold: number;
+  drawdown_threshold: number;
+}
+
+export interface WSEvent {
+  task_id: string;
+  event_type: "node_complete" | "coaching_warning" | "content_ready" | "analysis_started" | "analysis_complete" | "error";
+  node?: string;
+  data: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+}

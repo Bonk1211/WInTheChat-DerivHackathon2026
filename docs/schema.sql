@@ -1,0 +1,57 @@
+-- WInTheChat Supabase Schema
+
+-- Users table
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    balance NUMERIC(12, 2) NOT NULL DEFAULT 10000.00,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Trade history
+CREATE TABLE IF NOT EXISTS trade_history (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id),
+    ticker TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('buy', 'sell')),
+    amount NUMERIC(12, 2) NOT NULL,
+    entry_price NUMERIC(12, 4) NOT NULL,
+    exit_price NUMERIC(12, 4),
+    pnl NUMERIC(12, 2),
+    emotional_tag TEXT CHECK (emotional_tag IN ('revenge_trade', 'panic_sell', 'fomo_buy', 'disciplined', NULL)),
+    news_context TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Behavioral metrics per user
+CREATE TABLE IF NOT EXISTS behavioral_metrics (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID UNIQUE NOT NULL REFERENCES users(id),
+    avg_loss_after_news_event NUMERIC(8, 2) DEFAULT 0,
+    revenge_trade_probability NUMERIC(4, 2) DEFAULT 0,
+    panic_sell_threshold NUMERIC(4, 2) DEFAULT 0,
+    drawdown_threshold NUMERIC(4, 2) DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Content drafts for social media manager
+CREATE TABLE IF NOT EXISTS content_drafts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticker TEXT NOT NULL,
+    event_summary TEXT,
+    correlation_score NUMERIC(4, 2),
+    correlation_justification TEXT,
+    platform TEXT NOT NULL CHECK (platform IN ('x', 'linkedin')),
+    persona TEXT NOT NULL CHECK (persona IN ('buffett', 'trump', 'burry')),
+    content TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'declined')),
+    analysis_context JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Indexes
+CREATE INDEX idx_trade_history_user_id ON trade_history(user_id);
+CREATE INDEX idx_trade_history_ticker ON trade_history(ticker);
+CREATE INDEX idx_content_drafts_status ON content_drafts(status);
+CREATE INDEX idx_content_drafts_persona ON content_drafts(persona);
