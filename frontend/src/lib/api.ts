@@ -125,6 +125,13 @@ export function register(name: string, email: string) {
     { method: "POST", body: JSON.stringify({ name, email }) }
   );
 }
+
+export function listUsers() {
+  return request<{ users: { id: string; name: string; email: string; balance: number }[] }>(
+    "/api/auth/users"
+  );
+}
+
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);

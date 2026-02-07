@@ -70,9 +70,6 @@ async def register(body: RegisterRequest):
         .execute()
     )
 
-    if not resp.data:
-        raise HTTPException(status_code=500, detail="Failed to create account")
-
     user = resp.data[0]
 
     return {
@@ -82,4 +79,30 @@ async def register(body: RegisterRequest):
             "email": user["email"],
             "balance": float(user["balance"]),
         }
+    }
+
+
+@router.get("/users")
+async def list_users():
+    """List all registered users (prototype convenience endpoint)."""
+    sb = _get_supabase()
+
+    resp = (
+        sb.table("users")
+        .select("id, name, email, balance")
+        .order("created_at", desc=False)
+        .limit(50)
+        .execute()
+    )
+
+    return {
+        "users": [
+            {
+                "id": u["id"],
+                "name": u["name"],
+                "email": u["email"],
+                "balance": float(u["balance"]),
+            }
+            for u in (resp.data or [])
+        ]
     }

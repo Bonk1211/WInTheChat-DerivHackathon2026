@@ -49,6 +49,11 @@ export default function LoginPage() {
 
       const data = await res.json();
       localStorage.setItem("user", JSON.stringify(data.user));
+
+      // Remember this account locally so it shows in the switcher
+      const { addKnownAccount } = await import("@/lib/accounts");
+      addKnownAccount(data.user);
+
       router.push("/portal/user");
     } catch {
       setErrors({ general: "Unable to connect. Please try again." });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import UserSwitcher from "@/components/auth/UserSwitcher";
 
 export default function PortalLayout({
   children,
@@ -76,10 +77,8 @@ export default function PortalLayout({
               </div>
             )}
 
-            {/* Avatar */}
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-white shadow-[var(--shadow-primary)]">
-              DT
-            </div>
+            {/* User switcher */}
+            <UserSwitcher />
           </div>
         </div>
       </nav>
