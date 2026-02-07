@@ -62,13 +62,13 @@ export function sendChatMessage(userId: string, message: string) {
 }
 
 // Test Chat (LLM + MCP tools)
-export function sendTestChat(messages: { role: string; content: string }[]) {
+export function sendTestChat(messages: { role: string; content: string }[], userId?: string) {
   return request<{
     reply: string;
     tool_calls: { name: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[];
   }>("/api/test-chat", {
     method: "POST",
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, user_id: userId || "demo-user" }),
   });
 }
 // Image Generation
@@ -135,4 +135,38 @@ export function listUsers() {
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);
+}
+
+export function getUserProfile(userId: string) {
+  return request<{
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      balance: number;
+      created_at: string;
+      favorite_assets: string[];
+      asset_metadata: Record<string, { source: string; added_at: string; mentions: number; trades: number }>;
+    };
+    holdings: Array<{ ticker: string; quantity: number; total_cost: number; avg_entry_price: number }>;
+    behavioral_metrics: Record<string, unknown>;
+  }>(`/api/users/${userId}/profile`);
+}
+
+export function updateFavorites(
+  userId: string,
+  action: "add" | "remove" | "set",
+  ticker: string | string[],
+  source: "manual" | "chat_mention" | "trade" = "manual"
+) {
+  return request<{
+    user_id: string;
+    action: string;
+    favorite_assets: string[];
+    asset_metadata: Record<string, unknown>;
+    success: boolean;
+  }>(`/api/users/${userId}/favorites`, {
+    method: "PUT",
+    body: JSON.stringify({ action, ticker, source }),
+  });
 }

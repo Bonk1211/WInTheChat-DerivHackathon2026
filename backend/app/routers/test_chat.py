@@ -74,6 +74,7 @@ IMPORTANT: Always provide all required arguments. Never call a tool with empty a
 
 class ChatRequest(BaseModel):
     messages: list[dict]
+    user_id: str = "demo-user"
 
 
 class ToolCallLog(BaseModel):
@@ -134,8 +135,11 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
         # Discover all available MCP tools
         openai_tools = await discover_tools(mcp_client)
 
-        # Build messages with system prompt
-        messages = [{"role": "system", "content": build_system_prompt()}] + req.messages
+        # Build messages with system prompt + user context
+        messages = [
+            {"role": "system", "content": build_system_prompt()},
+            {"role": "system", "content": f"The current user's ID is: {req.user_id} — always use this exact value as user_id when calling any tool that requires it (e.g. get_favorite_assets, update_favorite_assets, query_user_patterns). Never ask the user for their ID."},
+        ] + req.messages
 
         for iteration in range(MAX_TOOL_ITERATIONS):
             response = await llm.chat.completions.create(
@@ -184,6 +188,10 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
                     args = json.loads(raw_args) if raw_args else {}
                 except json.JSONDecodeError:
                     args = {}
+
+                # Inject real user_id for tools that need it
+                if "user_id" in args:
+                    args["user_id"] = req.user_id
 
                 # Skip tool calls with empty args when required params exist
                 tool_def = next(

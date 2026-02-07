@@ -13,6 +13,7 @@ from fastmcp_server.tools.news_search import search_market_moving_news
 from fastmcp_server.tools.alpha_vantage import get_news_sentiment, get_alpha_stock_quote
 from fastmcp_server.tools.finnhub_data import get_finnhub_quote, get_crypto_candles
 from fastmcp_server.tools.mediastack_news import search_mediastack_news
+from fastmcp_server.tools.favorite_assets import get_favorite_assets, update_favorite_assets
 
 mcp.tool()(get_price_data)
 mcp.tool()(query_user_patterns)
@@ -23,6 +24,8 @@ mcp.tool()(get_alpha_stock_quote)
 mcp.tool()(get_finnhub_quote)
 mcp.tool()(get_crypto_candles)
 mcp.tool()(search_mediastack_news)
+mcp.tool()(get_favorite_assets)
+mcp.tool()(update_favorite_assets)
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http", port=9000)
