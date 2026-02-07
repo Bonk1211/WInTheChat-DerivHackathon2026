@@ -1,115 +1,121 @@
 # Intelligent Trading Analyst (WInTheChat)
 
-> **"The market just dropped 5% - do you know why, or are you just panicking?"**
+> **"Precision in every trade. Intelligence in every decision."**
 
 ## 🚀 The Mission
 
-**WInTheChat** is an AI-powered trading analyst designed to bridge the gap between professional institutional tools and the retail trader's experience. We solve the core problem of **disconnected intelligence**: trading platforms provide execution, but they don't provide the *why*, the *how*, or the *what next*.
+**WInTheChat** is an institutional-grade AI trading assistant architected to bridge the information asymmetry gap between retail and professional traders. We address the **disconnected intelligence** problem: while execution platforms are abundant, actionable intelligence remains fragmented.
 
-We combine **Real-time Market Intelligence**, **Behavioral Coaching**, and **Automated Content Generation** into a single, cohesive experience.
+We synthesize **Real-time Market Data**, **Behavioral Analytics**, and **Automated Fact-Checking** into a unified, agentic experience. This isn't just a chatbot; it's a tireless, unbiased analyst that monitors market structure, cross-references news, and audits your psychological state.
 
 ---
 
-## 🧠 The Problem & Opportunity
+## 🧠 The Core Problem
 
-Retail traders face a "triple threat":
-1.  **Information Overload:** "I see the move, but I don't know the cause until it's too late."
-2.  **Behavioral Blindspots:** "I didn't realize I was revenge trading until I lost 50% of my account."
-3.  **Isolation:** "I want to share insights, but I don't have the time to write professional analysis."
+Retail traders operate under a "Triple Threat" disadvantage:
+1.  **Information Asymmetry:** Breaking news is often priced in before a retail trader reads the headline.
+2.  **Cognitive Bias:** Emotional decision-making (FOMO, revenge trading) erodes edges that technical analysis creates.
+3.  **Verification Gap:** In an era of AI-generated content, verifying the veracity of "market-moving" news is computationally expensive for a human.
 
-**Our Solution:** An AI agent that doesn't just predict price (which is often a fool's errand), but *explains* market dynamics, *monitors* your trading behavior for emotional patterns, and *helps* you communicate with your network.
+**Our Solution:** An **Agentic AI System** that doesn't just predict price, but *validates* causality. It explains market dynamics with cited sources, monitors your behavioral patterns, and helps you communicate sophisticated insights to your network.
 
 ---
 
 ## 🏗️ System Architecture
 
-Our architecture is built on a modern, event-driven microservices pattern, leveraging the **Model Context Protocol (MCP)** for tool interoperability and **LangGraph** for sophisticated agentic reasoning.
+Our platform utilizes an event-driven microservices architecture, leveraging the **Model Context Protocol (MCP)** for standardized tool orchestration and **LangGraph** for cyclical, stateful agentic reasoning.
 
 ```mermaid
 graph TD
-    User[User / Trader] -->|Interacts| Frontend[Next.js Frontend]
-    Frontend -->|API Requests| Backend[FastAPI Gateway]
-    Frontend -->|WebSocket| Backend
+    User[User / Trader] -->|Secure Auth| Frontend[Next.js Frontend]
+    Frontend -->|REST / WebSocket| Gateway[FastAPI Backend]
     
-    Backend -->|Orchestrates| Agent[LangGraph Agent]
+    subgraph "Infrastructure & Persistence"
+        Gateway -->|Auth & User Data| Supabase[Supabase Auth/DB]
+    end
+
+    Gateway -->|Orchestrates| Agent[LangGraph Agent]
     
-    subgraph "Agentic Core"
+    subgraph "Cognitive Engine (LangGraph)"
         Agent -->|State Management| Graph[StateGraph]
-        Graph --> NodeA[Anomaly Detection]
+        Graph --> NodeA[Market Scanner]
         NodeA -->|Trigger| NodeB[News Correlation]
-        NodeB -->|Context| NodeC[Behavioral Coaching]
-        NodeC -->|Insight| NodeD[Content Generator]
+        NodeB -->|Context| NodeC[Fact Checker]
+        NodeC -->|Validation| NodeD[Behavioral Coach]
+        NodeD -->|Insight| NodeE[Response Generator]
     end
     
     subgraph "Tooling Layer (FastMCP)"
         Agent -->|MCP Protocol| MCPServer[FastMCP Server]
-        MCPServer -->|Stock Data| AlphaVantage[Alpha Vantage API]
-        MCPServer -->|News| Mediastack[Mediastack API]
-        MCPServer -->|Crypto| Finnhub[Finnhub API]
-        MCPServer -->|History| YFinance[Yahoo Finance]
-    end
-    
-    subgraph "Data & State"
-        Backend -->|Persist| Supabase[Supabase DB]
-        Agent -->|User Patterns| Supabase
+        MCPServer -->|Equities| AlphaVantage[Alpha Vantage API]
+        MCPServer -->|Global News| Mediastack[Mediastack API]
+        MCPServer -->|Crypto/Forex| Finnhub[Finnhub API]
+        MCPServer -->|Historical Data| YFinance[Yahoo Finance]
     end
 ```
 
-### Key Components
+### Key Architectural Components
 
-1.  **Orchestrator (FastAPI Backend)**: The central nervous system. Handles WebSocket connections for real-time updates, user management via Supabase, and routes requests to the AI agent.
-2.  **Cognitive Engine (LangGraph Agent)**: A stateful, multi-step reasoning machine.
-    *   **Anomaly Detection Node**:  Scans for statistically significant price deviations.
-    *   **News Correlation Node**: Fetches and filters real-time news to explain *why* the anomaly happened.
-    *   **Behavioral Coaching Node**:  Analyzes the trader's recent history to check for emotional biases (e.g., revenge trading, euphoria).
-    *   **Content Generator Node**: Synthesizes the analysis into platform-specific social posts (LinkedIn/X).
-3.  **Tooling Server (FastMCP)**: A dedicated server implementing the Model Context Protocol. It abstracts external APIs (Alpha Vantage, Finnhub, etc.) into standardised tools that the LLM can call safely.
-4.  **Frontend (Next.js)**: A high-performance, responsive UI built with Tailwind CSS. Visualizes market data, displays AI insights, and allows for seamless social sharing.
+1.  **Orchestrator (FastAPI Backend)**: The central nervous system handling high-throughput requests. Features include:
+    *   **JWT Authentication**: Secure user session management via Supabase.
+    *   **WebSocket Streaming**: Real-time push notifications for market alerts.
+    *   **Asynchronous Processing**: Python `asyncio` for non-blocking I/O operations.
+
+2.  **Cognitive Engine (LangGraph)**: A sophisticated, cyclic agent workflow.
+    *   **Fact Checker Node**: A dedicated step that cross-references hallucinations against live data sources. Uses **Tavily** to validate news claims (requiring 2+ sources) and Finnhub for real-time price verification.
+    *   **News Correlation Node**: Filters noise to find the specific catalytic events driving price action.
+    *   **Behavioral Coach**: Analyzes user-specific trading patterns to detect deviation from baseline performance (e.g., tilt detection).
+
+3.  **Tooling Server (FastMCP)**: A modular implementation of the Model Context Protocol.
+    *   **Safety First**: Tools are sandboxed and typed, preventing the LLM from executing arbitrary code.
+    *   **Standardized Interfaces**: External APIs (Alpha Vantage, Finnhub) are abstracted into uniform tools.
+
+4.  **Frontend (Next.js)**: A high-fidelity, responsive dashboard.
+    *   **Server-Side Rendering (SSR)**: Optimized for SEO and initial load performance.
+    *   **Real-time Citations**: AI responses include inline, clickable citations `[[1]]` linking directly to source material, fostering trust.
 
 ---
 
-## 🛠️ Tech Stack
+## 🛠️ Technology Stack
 
 ### Core AI & Logic
-*   **LangGraph**: For building cyclical, stateful agent workflows.
-*   **FastMCP**: To create a modular, scalable tool server.
-*   **Google GenAI**: The underlying LLM for reasoning and generation.
+*   **LangGraph**: For constructing stateful, multi-actor agent applications.
+*   **FastMCP**: For building scalable, type-safe MCP servers.
+*   **Google Gemini 3 Pro**: The underlying Large Language Model for reasoning and synthesis.
+*   **Tavily**: Specialized search API for AI agents to verify news claims
 
 ### Backend Infrastructure
-*   **FastAPI**: High-performance Python web framework.
-*   **Uvicorn**: ASGI server for asynchronous request handling.
-*   **Supabase**:  PostgreSQL database for user data and pattern storage.
-*   **WebSockets**: For real-time "push" of market alerts.
-
-### Frontend Experience
-*   **Next.js**:  React framework with App Router for server-side rendering.
-*   **TypeScript**: For type-safe, maintainable code.
-*   **Tailwind CSS**: Utility-first styling for a bespoke, premium design.
-*   **Recharts**:  For interactive financial charting.
-*   **Lucide React**:  Beautiful, consistent iconography.
+*   **FastAPI**: High-performance, easy-to-learn, fast-to-code, ready-for-production web framework.
+*   **UV**: An extremely fast Python package and project manager, written in Rust.
+*   **Supabase**: The open source Firebase alternative. Provides Postgres, Authentication, and Realtime subscriptions.
 
 ### External Data Providers
-*   **Alpha Vantage**: Stock market data and sentiment.
-*   **Finnhub**: Crypto data and alternative metrics.
-*   **Mediastack**: Real-time global news search.
+*   **Mediastack & Alpha Vantage**: Real-time global news search.
+*   **Tavily**: Specialized search API for AI agents to verify news claims.
 *   **Yahoo Finance**: Historical data for pattern recognition.
+
+### Frontend Experience
+*   **Next.js**: The React framework for the web.
+*   **TypeScript**: Statically typed JavaScript for robust application development.
+*   **Tailwind CSS**: A utility-first CSS framework for rapid UI development.
+*   **React Markdown & GFM**: For rendering rich text, tables, and citations in chat interfaces.
 
 ---
 
-## ✨ Key Features
+## ✨ Key Capabilities
 
-### 1. 🕵️‍♂️ Smart Anomaly Detection
-The system constantly monitors your watchlist. When a price moves beyond a standard deviation threshold, it triggers the analysis pipeline—automatically answering "Why is this moving?"
+### 1. 🛡️ Trust-First Analysis (Citations)
+Unlike "black box" AI models, WInTheChat is transparent. Every claim about a price movement or news event is backed by a **cited source**. Our system parses tool outputs and appends a structured "References" section with clickable links, ensuring you can verify the data yourself.
 
-### 2. 📰 Contextual News Correlation
-We don't just dump headlines. The AI reads thousands of news items, filters for relevance, and correlates them with the specific price action, giving you the *signal* amidst the *noise*.
+### 2. 🕵️‍♂️ Smart Anomaly Detection
+The system continuously monitors your watchlist for statistical anomalies (e.g., >2σ moves). It doesn't just alert you; it instigates a research workflow to answer "Why?" before you even open the app.
 
 ### 3. 🧘 Behavioral Nudges
 "You typically lose 70% of trades taken after a 5% drawdown."
-The AI detects your specific trading patterns and intervenes *before* you make a mistake, acting as a calm, rational coach.
+By analyzing your trade history stored in Supabase, the AI detects your specific psychological pitfalls and intervenes with personalized coaching.
 
-### 4. ✍️ Automated Analyst Personas
-Turn insights into influence. usage triggers generation of:
+### 4. ✍️ Automated "Analyst-in-a-Box"
+Turn insights into influence. Usage triggers generation of content tailored for specific platforms:
 *   **The Professional Brief (LinkedIn)**: Deep dive, structural analysis.
 *   **The Rapid Update (X/Twitter)**: Concise, actionable, chart-focused.
 
@@ -120,8 +126,8 @@ Turn insights into influence. usage triggers generation of:
 ### Prerequisites
 *   Python 3.11+
 *   Node.js 18+
-*   Supabase Account
-*   External API Keys (OpenAI, Alpha Vantage, etc.)
+*   Supabase
+*   API Keys (Gemini, Alpha Vantage, Mediastack, Finnhub, Tavily etc)
 
 ### Installation
 
@@ -131,39 +137,39 @@ Turn insights into influence. usage triggers generation of:
     cd WInTheChat
     ```
 
-2.  **Set up the Environment:**
-    Create a `.env` file in the root directory and populate it with your keys:
+2.  **Environment Setup:**
+    Create a `.env` file in the root directory:
     ```bash
-    OPENAI_API_KEY=sk-...
-    SUPABASE_URL=...
-    SUPABASE_KEY=...
-    ALPHA_VANTAGE_KEY=...
-    # ... (see .env.example)
+    cp .env.example .env
+    # Populate your API keys in .env
     ```
 
-3.  **Install Application Dependencies:**
-    We use `make` for convenience.
+3.  **Install Dependencies:**
+    We leverage `make` for unified commands across the monorepo.
     ```bash
-    # Install backend, server, and agent dependencies
+    # Installs frontend (npm) and backend (uv) dependencies
     make install
     ```
 
-4.  **Run the System:**
+4.  **Launch Development Environment:**
     ```bash
     # Starts Backend, FastMCP Server, and Frontend concurrently
-    make run
+    make dev
     ```
+    *   **Frontend**: http://localhost:3000
+    *   **Backend API**: http://localhost:8000
+    *   **FastMCP**: http://localhost:9000
 
 ---
 
 ## 👨‍💻 Team
 
-- Chee Yao Sern Shawn
-- Tan Hao Wen
-- Somendran Sunder
-- Lim Zhe Yu
-- Lim Jia Le
+- **Shawn Chee** 
+- **Tan Hao Wen** 
+- **Somendran Sunder**
+- **Lim Zhe Yu**
+- **Lim Jia Le**
 
 ---
 
-*Built for the Deriv AI Hackathon 2026*
+*Built for the **Deriv AI Hackathon 2026***
