@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import NewsletterCard from "@/components/newsletter/NewsletterCard";
 import { getUserNewsletter } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 import { useWebSocket } from "@/hooks/useWebSocket";
 
 export default function NewsletterPage() {
@@ -13,7 +14,7 @@ export default function NewsletterPage() {
   useEffect(() => {
     async function load() {
       try {
-        const { events: data } = await getUserNewsletter("demo-user");
+        const { events: data } = await getUserNewsletter(getActiveUserId());
         setEvents(data);
       } catch {
         // Will use empty state
@@ -28,7 +29,7 @@ export default function NewsletterPage() {
   useEffect(() => {
     const completeEvents = wsEvents.filter((e) => e.event_type === "analysis_complete");
     if (completeEvents.length > 0) {
-      getUserNewsletter("demo-user")
+      getUserNewsletter(getActiveUserId())
         .then(({ events: data }) => setEvents(data))
         .catch(() => {});
     }

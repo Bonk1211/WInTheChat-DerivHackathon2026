@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { executeTrade } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 
 interface Props {
   onTradeExecuted?: () => void;
@@ -23,7 +24,7 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
     setError(null);
     try {
       const res = await executeTrade({
-        user_id: "demo-user",
+        user_id: getActiveUserId(),
         ticker: ticker.toUpperCase(),
         action,
         amount: parseFloat(amount),

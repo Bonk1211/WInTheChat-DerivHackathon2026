@@ -4,15 +4,18 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import AuthCard from "@/components/auth/AuthCard";
 import AuthInput from "@/components/auth/AuthInput";
+import { addKnownAccount } from "@/lib/accounts";
 
 interface FormErrors {
   email?: string;
+  password?: string;
   general?: string;
 }
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
 
@@ -20,6 +23,7 @@ export default function LoginPage() {
     const next: FormErrors = {};
     if (!email.trim()) next.email = "Email is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Invalid email address";
+    if (!password) next.password = "Password is required";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -37,7 +41,7 @@ export default function LoginPage() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email, password }),
         }
       );
 
@@ -50,8 +54,6 @@ export default function LoginPage() {
       const data = await res.json();
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      // Remember this account locally so it shows in the switcher
-      const { addKnownAccount } = await import("@/lib/accounts");
       addKnownAccount(data.user);
 
       router.push("/portal/user");
@@ -88,6 +90,17 @@ export default function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={errors.email}
+        />
+
+        <AuthInput
+          id="password"
+          label="Password"
+          type="password"
+          placeholder="Enter password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={errors.password}
         />
 
         <button
