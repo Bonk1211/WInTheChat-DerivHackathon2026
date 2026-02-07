@@ -71,7 +71,6 @@ export function sendTestChat(messages: { role: string; content: string }[]) {
     body: JSON.stringify({ messages }),
   });
 }
-
 // Image Generation
 export function generateImage(data: { ticker: string; content: string; platform?: string }) {
   return request<{ image_url: string }>("/api/generate-image", {
@@ -88,7 +87,7 @@ export function triggerEvent(data: {
   timeframe?: string;
   threshold?: number;
   price_at_trigger?: number;
-}, userId: string = "demo-user", persona: string = "buffett") {
+}, userId: string, persona: string = "buffett") {
   return request<{ event_id: string; task_id: string; status: string }>(
     `/api/events/trigger?user_id=${userId}&persona=${persona}`,
     { method: "POST", body: JSON.stringify(data) }
@@ -110,6 +109,27 @@ export function getEventDetail(eventId: string) {
     content_drafts: Array<Record<string, unknown>>;
     newsletters: Array<Record<string, unknown>>;
   }>(`/api/events/${eventId}`);
+}
+
+// Auth
+export function login(email: string, password: string) {
+  return request<{ user: { id: string; name: string; email: string; balance: number } }>(
+    "/api/auth/login",
+    { method: "POST", body: JSON.stringify({ email, password }) }
+  );
+}
+
+export function register(name: string, email: string, password: string) {
+  return request<{ user: { id: string; name: string; email: string; balance: number } }>(
+    "/api/auth/register",
+    { method: "POST", body: JSON.stringify({ name, email, password }) }
+  );
+}
+
+export function listUsers() {
+  return request<{ users: { id: string; name: string; email: string; balance: number }[] }>(
+    "/api/auth/users"
+  );
 }
 
 // Users

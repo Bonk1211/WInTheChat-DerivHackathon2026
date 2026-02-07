@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { sendChatMessage } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 import CoachMessage from "./CoachMessage";
 import type { ChatMessage } from "@/lib/types";
 
@@ -35,7 +36,7 @@ export default function ChatWindow() {
     setLoading(true);
 
     try {
-      const { reply } = await sendChatMessage("demo-user", userMessage.content);
+      const { reply } = await sendChatMessage(getActiveUserId(), userMessage.content);
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: reply, timestamp: new Date().toISOString() },

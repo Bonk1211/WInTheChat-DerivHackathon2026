@@ -7,6 +7,7 @@ import PersonaSelector from "@/components/manager/PersonaSelector";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
 import { getEvents, getContentDrafts } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 
 // Hardcoded draft matching the design screenshot
 const HARDCODED_DRAFT = {
@@ -80,7 +81,7 @@ export default function ManagerPortal() {
           change_pct: parseFloat(changePct) || -10,
           timeframe,
         },
-        "demo-user",
+        getActiveUserId(),
         persona
       );
     } catch {

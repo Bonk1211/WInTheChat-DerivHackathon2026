@@ -1,7 +1,9 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import UserSwitcher from "@/components/auth/UserSwitcher";
 
 export default function PortalLayout({
   children,
@@ -9,9 +11,29 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [authed, setAuthed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("user");
+    if (!stored) {
+      router.replace("/login");
+    } else {
+      setAuthed(true);
+    }
+  }, [router]);
 
   const isUser = pathname.startsWith("/portal/user");
   const isManager = pathname.startsWith("/portal/manager");
+
+  // Show spinner while checking auth
+  if (authed === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen">
@@ -76,10 +98,8 @@ export default function PortalLayout({
               </div>
             )}
 
-            {/* Avatar */}
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-white shadow-[var(--shadow-primary)]">
-              DT
-            </div>
+            {/* User switcher */}
+            <UserSwitcher />
           </div>
         </div>
       </nav>

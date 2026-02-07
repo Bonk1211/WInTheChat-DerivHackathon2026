@@ -15,10 +15,21 @@ async def create_event_callback(task_id: str) -> Callable:
     return callback
 
 
-def _save_drafts(sb, drafts: list[dict], event_id: str | None = None) -> list[dict]:
-    """Save content drafts to Supabase, optionally linking to a market event."""
+def _save_drafts(sb, drafts: list[dict], event_id: str | None = None, result: dict | None = None) -> list[dict]:
+    """Save content drafts to Supabase, optionally linking to a market event.
+    
+    Includes fact-checking data (validation_logs, is_verified, retry_count) in analysis_context.
+    """
     saved = []
     for draft in drafts:
+        analysis_ctx = draft.get("analysis_context", {}).copy() if draft.get("analysis_context") else {}
+        
+        # Add fact-checking data from result if available
+        if result:
+            analysis_ctx["is_verified"] = result.get("is_verified", True)
+            analysis_ctx["retry_count"] = result.get("retry_count", 0)
+            analysis_ctx["validation_logs"] = result.get("validation_logs", [])
+        
         row = {
             "ticker": draft["ticker"],
             "event_summary": draft.get("event_summary", ""),
@@ -28,7 +39,7 @@ def _save_drafts(sb, drafts: list[dict], event_id: str | None = None) -> list[di
             "persona": draft["persona"],
             "content": draft["content"],
             "status": "pending",
-            "analysis_context": draft.get("analysis_context", {}),
+            "analysis_context": analysis_ctx,
         }
         if event_id:
             row["event_id"] = event_id
@@ -39,7 +50,10 @@ def _save_drafts(sb, drafts: list[dict], event_id: str | None = None) -> list[di
 
 
 def _save_newsletters(sb, result: dict, event_id: str, ticker: str) -> list[dict]:
-    """Create user_newsletters entries for all users from analysis results."""
+    """Create user_newsletters entries for all users from analysis results.
+    
+    Includes fact-checking metadata (is_verified, retry_count, validation summary).
+    """
     correlation = result.get("correlation_result", {})
     news = result.get("news_articles", [])
     coaching = result.get("coaching_advice", "")
@@ -68,6 +82,11 @@ def _save_newsletters(sb, result: dict, event_id: str, ticker: str) -> list[dict
     # Coaching snippet: first 200 chars of coaching advice
     snippet = coaching[:200] if coaching else ""
 
+    # Fact-checking metadata
+    is_verified = result.get("is_verified", True)
+    retry_count = result.get("retry_count", 0)
+    validation_logs = result.get("validation_logs", [])
+
     # Get all users
     users_resp = sb.table("users").select("id").execute()
     users = users_resp.data or []
@@ -84,9 +103,28 @@ def _save_newsletters(sb, result: dict, event_id: str, ticker: str) -> list[dict
             "sentiment": sentiment,
             "coaching_snippet": snippet,
         }
-        resp = sb.table("user_newsletters").insert(row).execute()
-        if resp.data:
-            saved.extend(resp.data)
+        
+        # Try to include fact-checking metadata if the column exists
+        # (the table may not have been updated with the metadata column yet)
+        try:
+            metadata = {
+                "is_verified": is_verified,
+                "retry_count": retry_count,
+                "validation_logs": validation_logs,
+            }
+            row["metadata"] = metadata
+            resp = sb.table("user_newsletters").insert(row).execute()
+            if resp.data:
+                saved.extend(resp.data)
+        except Exception as e:
+            # If metadata column doesn't exist, insert without it
+            if "metadata" in str(e):
+                row_without_metadata = {k: v for k, v in row.items() if k != "metadata"}
+                resp = sb.table("user_newsletters").insert(row_without_metadata).execute()
+                if resp.data:
+                    saved.extend(resp.data)
+            else:
+                raise  # Re-raise if it's a different error
     return saved
 
 
@@ -112,13 +150,13 @@ async def run_analysis(ticker: str, user_id: str, persona: str = "buffett") -> d
         "event_callback": event_callback,
     })
 
-    # Save content drafts to Supabase
+    # Save content drafts to Supabase (with fact-checking data)
     drafts = result.get("content_drafts", [])
     saved_drafts = []
     try:
         from backend.app.services.supabase_client import get_supabase
         sb = get_supabase()
-        saved_drafts = _save_drafts(sb, drafts)
+        saved_drafts = _save_drafts(sb, drafts, event_id=None, result=result)
     except Exception:
         saved_drafts = drafts
 
@@ -190,8 +228,8 @@ async def run_analysis_with_event(
     drafts = result.get("content_drafts", [])
     is_anomaly = result.get("is_anomaly", False)
 
-    # Save content drafts linked to event
-    saved_drafts = _save_drafts(sb, drafts, event_id=event_id)
+    # Save content drafts linked to event (with fact-checking data)
+    saved_drafts = _save_drafts(sb, drafts, event_id=event_id, result=result)
 
     # Create newsletter entries for all users (only if anomaly detected)
     saved_newsletters = []

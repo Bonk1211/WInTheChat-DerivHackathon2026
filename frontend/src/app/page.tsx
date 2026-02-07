@@ -44,18 +44,28 @@ export default function Home() {
         </div>
 
         {/* CTA Buttons */}
-        <div className="flex gap-4 animate-fade-in" style={{ animationDelay: "0.25s" }}>
+        <div className="flex flex-wrap justify-center gap-4 animate-fade-in" style={{ animationDelay: "0.25s" }}>
           <Link
-            href="/portal/user"
+            href="/login"
             className="group relative rounded-lg bg-[var(--primary)] px-8 py-3.5 font-medium text-white transition-all hover:bg-[var(--primary-hover)] hover:shadow-[var(--shadow-primary)]"
           >
-            <span className="relative z-10">User Portal</span>
+            <span className="relative z-10">Sign in</span>
           </Link>
           <Link
-            href="/portal/manager"
+            href="/register"
             className="rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-8 py-3.5 font-medium text-white transition-all hover:border-[var(--primary)] hover:bg-[var(--background-tertiary)]"
           >
-            Manager Portal
+            Create account
+          </Link>
+        </div>
+
+        {/* Portal quick links */}
+        <div className="flex gap-4 text-sm animate-fade-in" style={{ animationDelay: "0.3s" }}>
+          <Link href="/portal/user" className="text-[var(--text-tertiary)] transition-colors hover:text-[var(--primary)]">
+            User Portal &rarr;
+          </Link>
+          <Link href="/portal/manager" className="text-[var(--text-tertiary)] transition-colors hover:text-[var(--primary)]">
+            Manager Portal &rarr;
           </Link>
         </div>
 

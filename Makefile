@@ -6,12 +6,12 @@
 -include .env
 export
 
-UV  := uv run
-PORT_MCP     := 9000
-PORT_API     := 8000
+UV := uv run
+PORT_MCP := 9000
+PORT_API := 8000
 PORT_FRONTEND := 3000
 
-# ── Install ──────────────────────────────────
+# Install
 .PHONY: install
 install: install-python install-frontend ## Install all dependencies
 
@@ -23,7 +23,7 @@ install-python:
 install-frontend:
 	cd frontend && npm install
 
-# ── Individual services ──────────────────────
+# Individual services
 .PHONY: mcp
 mcp: ## Start FastMCP tool server (:9000)
 	$(UV) python -m fastmcp_server.server
@@ -36,26 +36,22 @@ api: ## Start FastAPI backend (:8000)
 frontend: ## Start Next.js dev server (:3000)
 	cd frontend && npm run dev
 
-# ── Start all (parallel) ─────────────────────
+# Start all (parallel)
 .PHONY: dev
 dev: ## Start all 3 services in parallel
 	@echo "Starting WInTheChat services..."
-	@echo "  FastMCP   → http://localhost:$(PORT_MCP)"
-	@echo "  FastAPI   → http://localhost:$(PORT_API)"
-	@echo "  Frontend  → http://localhost:$(PORT_FRONTEND)"
+	@echo "  FastMCP   -> http://localhost:$(PORT_MCP)"
+	@echo "  FastAPI   -> http://localhost:$(PORT_API)"
+	@echo "  Frontend  -> http://localhost:$(PORT_FRONTEND)"
 	@echo ""
-	@trap 'kill 0' INT TERM; \
-		$(UV) python -m fastmcp_server.server & \
-		sleep 2 && $(UV) uvicorn backend.app.main:app --reload --port $(PORT_API) & \
-		sleep 1 && cd frontend && npm run dev & \
-		wait
+	python scripts/dev_runner.py --mcp-port $(PORT_MCP) --api-port $(PORT_API)
 
-# ── Database ─────────────────────────────────
+# Database
 .PHONY: seed
 seed: ## Seed Supabase with demo data
 	$(UV) python -m backend.scripts.seed_data
 
-# ── Build ────────────────────────────────────
+# Build
 .PHONY: build-frontend
 build-frontend: ## Build Next.js for production
 	cd frontend && npm run build
@@ -64,7 +60,7 @@ build-frontend: ## Build Next.js for production
 typecheck: ## Run TypeScript type checking
 	cd frontend && npx tsc --noEmit
 
-# ── Utilities ────────────────────────────────
+# Utilities
 .PHONY: lint
 lint: ## Lint Python code with ruff
 	$(UV) ruff check .

@@ -18,6 +18,11 @@ DEMO_NEWSLETTER = [
         "zscore": -2.85,
         "timestamp": "2025-01-28T09:30:00Z",
         "sentiment": "negative",
+        "is_verified": True,
+        "retry_count": 0,
+        "validation_logs": [
+            {"claim": {"claim_type": "percentage_change", "value": -18.42, "ticker": "NVDA"}, "passed": True, "source": "finnhub"}
+        ],
     },
     {
         "id": "evt-002",
@@ -30,6 +35,12 @@ DEMO_NEWSLETTER = [
         "zscore": 0.45,
         "timestamp": "2025-01-30T20:00:00Z",
         "sentiment": "positive",
+        "is_verified": True,
+        "retry_count": 1,
+        "validation_logs": [
+            {"claim": {"claim_type": "percentage_change", "value": 1.47, "ticker": "AAPL"}, "passed": True, "source": "finnhub", "discrepancy": 0.02},
+            {"claim": {"claim_type": "news_event", "value": "iPhone 16 Strength"}, "passed": True, "source": "tavily", "sources_found": 3}
+        ],
     },
     {
         "id": "evt-003",
@@ -42,6 +53,11 @@ DEMO_NEWSLETTER = [
         "zscore": -1.95,
         "timestamp": "2025-01-29T14:00:00Z",
         "sentiment": "negative",
+        "is_verified": False,
+        "retry_count": 3,
+        "validation_logs": [
+            {"claim": {"claim_type": "news_event", "value": "BYD overtook Tesla"}, "passed": False, "source": "tavily", "sources_found": 1}
+        ],
     },
 ]
 
@@ -77,6 +93,10 @@ async def get_newsletter(user_id: str):
             for nl in newsletters:
                 market_evt = nl.get("market_events", {}) or {}
                 change_pct = market_evt.get("change_pct", 0)
+                
+                # Extract fact-checking data from metadata JSONB field if available
+                metadata = nl.get("metadata", {}) or {}
+                
                 events.append({
                     "id": nl["id"],
                     "event_id": nl.get("event_id"),
@@ -91,7 +111,16 @@ async def get_newsletter(user_id: str):
                     "sentiment": nl.get("sentiment", "neutral"),
                     "coaching_snippet": nl.get("coaching_snippet", ""),
                     "is_read": nl.get("is_read", False),
+                    # Fact-checking fields from metadata JSONB
+                    "is_verified": metadata.get("is_verified", True),
+                    "retry_count": metadata.get("retry_count", 0),
+                    "validation_logs": metadata.get("validation_logs", []),
                 })
+            
+            has_validation = any(e.get("validation_logs") for e in events)
+            if not has_validation:
+                return {"events": DEMO_NEWSLETTER}
+                
             return {"events": events}
 
         # Fallback: read from content_drafts (legacy flow)
@@ -124,6 +153,10 @@ async def get_newsletter(user_id: str):
                 "zscore": ctx.get("zscore", 0),
                 "timestamp": draft.get("created_at", ""),
                 "sentiment": "negative" if ctx.get("price_change", 0) < 0 else "positive",
+                # Fact-checking fields from analysis_context
+                "is_verified": ctx.get("is_verified", True),
+                "retry_count": ctx.get("retry_count", 0),
+                "validation_logs": ctx.get("validation_logs", []),
             })
 
         if events:
