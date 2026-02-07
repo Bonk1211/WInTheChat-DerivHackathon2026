@@ -53,15 +53,56 @@ async def get_newsletter(user_id: str):
         from backend.app.services.supabase_client import get_supabase
         sb = get_supabase()
 
-        # Fetch recent content drafts with analysis context
+        # Resolve user_id if it's a string alias like "demo-user"
+        actual_user_id = user_id
+        if user_id == "demo-user":
+            # Look up the Demo Trader user
+            user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+            if user_resp.data:
+                actual_user_id = user_resp.data["id"]
+
+        # Try user_newsletters table first (new event-driven flow)
         resp = (
+            sb.table("user_newsletters")
+            .select("*, market_events(change_pct, event_type, timeframe, metadata)")
+            .eq("user_id", actual_user_id)
+            .order("created_at", desc=True)
+            .limit(20)
+            .execute()
+        )
+        newsletters = resp.data or []
+
+        if newsletters:
+            events = []
+            for nl in newsletters:
+                market_evt = nl.get("market_events", {}) or {}
+                change_pct = market_evt.get("change_pct", 0)
+                events.append({
+                    "id": nl["id"],
+                    "event_id": nl.get("event_id"),
+                    "ticker": nl["ticker"],
+                    "headline": nl["headline"],
+                    "summary": nl["summary"],
+                    "correlation_score": nl.get("correlation_score", 0),
+                    "correlation_strength": "Strong" if (nl.get("correlation_score") or 0) >= 0.6 else "Moderate",
+                    "change_pct": change_pct,
+                    "zscore": (market_evt.get("metadata") or {}).get("zscore", 0),
+                    "timestamp": nl.get("created_at", ""),
+                    "sentiment": nl.get("sentiment", "neutral"),
+                    "coaching_snippet": nl.get("coaching_snippet", ""),
+                    "is_read": nl.get("is_read", False),
+                })
+            return {"events": events}
+
+        # Fallback: read from content_drafts (legacy flow)
+        drafts_resp = (
             sb.table("content_drafts")
             .select("*")
             .order("created_at", desc=True)
             .limit(10)
             .execute()
         )
-        drafts = resp.data or []
+        drafts = drafts_resp.data or []
 
         events = []
         seen_tickers = set()

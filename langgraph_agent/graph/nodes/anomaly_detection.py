@@ -8,6 +8,10 @@ async def anomaly_detection(state: AnalysisState) -> dict:
     """Fetch price data and detect anomalies using Z-score analysis."""
     ticker = state["ticker"]
 
+    # Check if this is a manually triggered event (for hackathon demo)
+    # In production, you'd remove this and rely purely on MCP data
+    force_anomaly = state.get("force_anomaly", False)
+
     try:
         price_data = await call_mcp_tool("get_price_data", {
             "ticker": ticker,
@@ -15,6 +19,10 @@ async def anomaly_detection(state: AnalysisState) -> dict:
         })
 
         is_anomaly = price_data.get("anomaly", {}).get("is_anomaly", False)
+
+        # Override: if manually triggered, always treat as anomaly for demo purposes
+        if force_anomaly:
+            is_anomaly = True
 
         # Broadcast event if callback available
         callback = state.get("event_callback")

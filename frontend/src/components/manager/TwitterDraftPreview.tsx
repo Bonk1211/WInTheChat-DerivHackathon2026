@@ -5,9 +5,10 @@ interface Props {
     changePct: number;
     content: string;
     hashtags?: string[];
+    imageUrl?: string; // Optional generated image URL
 }
 
-export default function TwitterDraftPreview({ ticker, changePct, content, hashtags = [] }: Props) {
+export default function TwitterDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl }: Props) {
     const isPositive = changePct >= 0;
 
     return (
@@ -35,23 +36,34 @@ export default function TwitterDraftPreview({ ticker, changePct, content, hashta
                         )}
                     </p>
 
-                    {/* Stock Card */}
+                    {/* Stock Card or Generated Image */}
                     <div className="w-full h-48 rounded-lg bg-[var(--background-tertiary)] border border-[var(--card-border)] flex items-center justify-center mb-3 overflow-hidden relative">
-                        <div
-                            className={`absolute inset-0 ${isPositive ? "bg-[var(--success)]/10" : "bg-[var(--danger)]/10"
-                                }`}
-                            style={{
-                                background: isPositive
-                                    ? "linear-gradient(to right, rgba(75, 181, 67, 0.1), transparent)"
-                                    : "linear-gradient(to right, rgba(239, 68, 68, 0.1), transparent)",
-                            }}
-                        />
-                        <div className="text-center relative z-10">
-                            <p className={`text-2xl font-bold ${isPositive ? "text-[var(--success)]" : "text-[var(--danger)]"}`}>
-                                {isPositive ? "+" : ""}{changePct.toFixed(1)}%
-                            </p>
-                            <p className="text-sm text-[var(--text-muted)]">{ticker} Intraday</p>
-                        </div>
+                        {imageUrl ? (
+                            // Display generated Nano Banana image
+                            <img
+                                src={imageUrl}
+                                alt={`AI generated image for ${ticker}`}
+                                className="w-full h-full object-cover"
+                            />
+                        ) : (
+                            // Default stock card placeholder
+                            <>
+                                <div
+                                    className={`absolute inset-0 ${isPositive ? "bg-[var(--success)]/10" : "bg-[var(--danger)]/10"}`}
+                                    style={{
+                                        background: isPositive
+                                            ? "linear-gradient(to right, rgba(75, 181, 67, 0.1), transparent)"
+                                            : "linear-gradient(to right, rgba(239, 68, 68, 0.1), transparent)",
+                                    }}
+                                />
+                                <div className="text-center relative z-10">
+                                    <p className={`text-2xl font-bold ${isPositive ? "text-[var(--success)]" : "text-[var(--danger)]"}`}>
+                                        {isPositive ? "+" : ""}{changePct.toFixed(1)}%
+                                    </p>
+                                    <p className="text-sm text-[var(--text-muted)]">{ticker} Intraday</p>
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* Social Icons */}

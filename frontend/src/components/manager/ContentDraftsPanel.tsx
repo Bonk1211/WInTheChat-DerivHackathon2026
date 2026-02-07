@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import CollectedInsights from "./CollectedInsights";
 import TwitterDraftPreview from "./TwitterDraftPreview";
-import RepromptBox from "./RepromptBox";
+import { generateImage } from "@/lib/api";
 
 // Mock API function for demo
 const mockUpdateDraft = async (id: string, updates: any) => {
     await new Promise(resolve => setTimeout(resolve, 600)); // Simulate network delay
     return true;
 };
+
 
 interface Draft {
     id: string;
@@ -20,6 +21,7 @@ interface Draft {
     status: string;
     event_summary?: string;
     correlation_score?: number;
+    imageUrl?: string; // AI-generated image URL
 }
 
 interface Props {
@@ -49,10 +51,18 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
     const [platformFilter, setPlatformFilter] = useState<"x" | "linkedin">("x");
     const [repromptText, setRepromptText] = useState("");
     const [actionLoading, setActionLoading] = useState(false);
+    const [isGeneratingImage, setIsGeneratingImage] = useState(false);
     const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+    const [localDrafts, setLocalDrafts] = useState<Draft[]>(drafts);
+
+    // Sync local drafts whenever the drafts prop changes
+    useEffect(() => {
+        setLocalDrafts(drafts);
+        setCompletedIds(new Set());
+    }, [drafts]);
 
     // Filter out completed drafts locally for smooth UI flow
-    const pendingDrafts = drafts.filter((d) => d.status === "pending" && !completedIds.has(d.id));
+    const pendingDrafts = localDrafts.filter((d) => d.status === "pending" && !completedIds.has(d.id));
     const currentDraft = pendingDrafts[0];
 
     const handleAction = async (action: "approved" | "declined") => {
@@ -79,13 +89,36 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
         try {
             await mockUpdateDraft(currentDraft.id, { reprompt: repromptText });
             setRepromptText("");
-            // Logic for reprompt would normally reload with new content
-            // For demo, we just clear the text
             onUpdated?.();
         } catch {
             // silently fail
         } finally {
             setActionLoading(false);
+        }
+    };
+
+    const handleGenerateImage = async () => {
+        if (!currentDraft) return;
+        setIsGeneratingImage(true);
+        try {
+            const response = await generateImage({
+                ticker: currentDraft.ticker,
+                content: currentDraft.content,
+                platform: currentDraft.platform,
+            });
+
+            setLocalDrafts(prev =>
+                prev.map(d =>
+                    d.id === currentDraft.id
+                        ? { ...d, imageUrl: response.image_url }
+                        : d
+                )
+            );
+        } catch (error) {
+            console.error("Image generation failed", error);
+            alert("Failed to generate image. Please try again.");
+        } finally {
+            setIsGeneratingImage(false);
         }
     };
 
@@ -166,12 +199,36 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                 </div>
                             </div>
 
-                            {/* Twitter Preview */}
+                            {/* Action Bar for Image Generation */}
+                            <div className="flex justify-end mb-2">
+                                <button
+                                    onClick={handleGenerateImage}
+                                    disabled={isGeneratingImage || !!currentDraft.imageUrl}
+                                    className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--background-tertiary)] hover:bg-[var(--card-border)] transition-colors text-[var(--foreground)] disabled:opacity-50"
+                                >
+                                    {isGeneratingImage ? (
+                                        <>
+                                            <span className="animate-spin">🍌</span> Generating...
+                                        </>
+                                    ) : currentDraft.imageUrl ? (
+                                        <>
+                                            <span>🖼️</span> Image Generated
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span>✨</span> Generate Nano Banana Image
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+
+                            {/* Twitter Preview with Image Prop */}
                             <TwitterDraftPreview
                                 ticker={currentDraft.ticker}
                                 changePct={5.2}
                                 content={currentDraft.content}
                                 hashtags={["StockMarket", "Trading", "AI", "Earnings"]}
+                                imageUrl={currentDraft.imageUrl}
                             />
                         </div>
                     </>

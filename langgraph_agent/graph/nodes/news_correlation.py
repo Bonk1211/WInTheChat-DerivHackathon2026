@@ -12,12 +12,37 @@ async def news_correlation(state: AnalysisState) -> dict:
     price_data = state.get("price_data", {})
 
     try:
-        # Step 1: Search for news
-        news_result = await call_mcp_tool("search_market_moving_news", {
-            "ticker": ticker,
-            "timeframe": "7d",
+        # Step 1: Search for news using MediaStack
+        # Map ticker to company name for search
+        company_names = {
+            "NVDA": "NVIDIA",
+            "AAPL": "Apple",
+            "TSLA": "Tesla",
+            "MSFT": "Microsoft",
+            "GOOGL": "Google",
+            "AMZN": "Amazon",
+            "META": "Meta",
+            "BTC": "Bitcoin",
+        }
+        keywords = company_names.get(ticker.upper(), ticker)
+
+        news_result = await call_mcp_tool("search_mediastack_news", {
+            "keywords": f"{keywords},stock",
+            "categories": "business,technology",
+            "limit": 5,
         })
-        articles = news_result.get("articles", [])
+
+        # Transform MediaStack format to expected format
+        raw_articles = news_result.get("articles", [])
+        articles = []
+        for article in raw_articles:
+            articles.append({
+                "title": article.get("title", ""),
+                "published_at": article.get("published_at", ""),
+                "sentiment": "neutral",  # MediaStack doesn't provide sentiment
+                "ai_summary": article.get("description", "")[:200],
+                "source": article.get("source", ""),
+            })
 
         if not articles:
             return {
