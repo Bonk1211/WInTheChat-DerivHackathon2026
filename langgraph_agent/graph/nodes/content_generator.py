@@ -17,12 +17,18 @@ async def _save_draft_to_supabase(draft: dict) -> str | None:
 
 
 async def content_generator(state: AnalysisState) -> dict:
-    """Generate social media content for each persona and platform."""
+    """Generate social media content for each persona and platform.
+
+    On retry (when correction_prompt is set by the fact-checker),
+    the correction instructions are prepended to the generation prompt
+    so the LLM knows exactly which facts to fix.
+    """
     ticker = state["ticker"]
     persona_key = state.get("persona", "buffett")
     price_data = state.get("price_data", {})
     correlation = state.get("correlation_result", {})
     news_articles = state.get("news_articles", [])
+    correction_prompt = state.get("correction_prompt", "")
 
     personas_to_generate = [persona_key] if persona_key != "all" else ["buffett", "trump", "burry"]
     drafts = []
@@ -55,6 +61,10 @@ async def content_generator(state: AnalysisState) -> dict:
                 correlation_score=correlation.get("correlation_score", 0),
                 key_details=key_details[:500],
             )
+
+            # If this is a retry, prepend correction instructions from the fact-checker
+            if correction_prompt:
+                prompt = correction_prompt + "\n\n" + prompt
 
             response = await client.chat.completions.create(
                 model=MODEL,

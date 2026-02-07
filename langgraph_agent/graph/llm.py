@@ -4,7 +4,7 @@ import os
 from openai import AsyncOpenAI
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-MODEL = "gemini-2.0-flash"
+MODEL = "gemini-3-flash-preview"
 
 
 def get_llm_client() -> AsyncOpenAI:

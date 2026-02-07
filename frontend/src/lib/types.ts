@@ -98,3 +98,34 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
 }
+
+export interface ValidationLog {
+  claim: {
+    claim_type: string;
+    value: string | number;
+    ticker?: string;
+    source_sentence?: string;
+  };
+  passed: boolean;
+  source: string;
+  actual_value?: number;
+  discrepancy?: number;
+  sources_found?: number;
+  source_urls?: string[];
+}
+
+export interface NewsEvent {
+  id: string;
+  ticker: string;
+  headline: string;
+  summary: string;
+  correlation_score: number;
+  correlation_strength: string;
+  change_pct: number;
+  zscore: number;
+  timestamp: string;
+  sentiment: string;
+  is_verified?: boolean;
+  retry_count?: number;
+  validation_logs?: ValidationLog[];
+}

@@ -4,9 +4,10 @@ import { useState, useEffect } from "react";
 import NewsletterCard from "@/components/newsletter/NewsletterCard";
 import { getUserNewsletter } from "@/lib/api";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import type { NewsEvent } from "@/lib/types";
 
 export default function NewsletterPage() {
-  const [events, setEvents] = useState<Array<Record<string, any>>>([]);
+  const [events, setEvents] = useState<NewsEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const { events: wsEvents } = useWebSocket();
 
@@ -65,7 +66,7 @@ export default function NewsletterPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {events.map((event: any) => (
+        {events.map((event) => (
           <NewsletterCard key={event.id} event={event} />
         ))}
       </div>
