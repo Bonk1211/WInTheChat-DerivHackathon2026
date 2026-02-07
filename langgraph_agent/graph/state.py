@@ -39,3 +39,6 @@ class AnalysisState(TypedDict, total=False):
     # Event callback for WebSocket broadcasting
     event_callback: Any
     manual_change_pct: float  # Manual override for event triggers
+
+    # Mem0 memory context (injected from persistent memory)
+    memory_context: str

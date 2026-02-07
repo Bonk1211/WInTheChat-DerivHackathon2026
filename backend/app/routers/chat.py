@@ -1,9 +1,15 @@
-"""AI coaching chat endpoint."""
+"""AI coaching chat endpoint with Mem0 persistent memory."""
 
+import asyncio
 import json
 from fastapi import APIRouter
 from pydantic import BaseModel
 from backend.app.services.llm import get_llm_client, MODEL
+from backend.app.services.memory import (
+    add_memory,
+    search_memory,
+    format_memories_for_prompt,
+)
 
 router = APIRouter(tags=["chat"])
 
@@ -19,7 +25,8 @@ COACH_SYSTEM_PROMPT = """You are an expert trading psychologist and behavioral f
 2. Provide actionable advice to improve trading discipline
 3. Flag potential revenge trades, FOMO buys, and panic sells
 4. Use the trader's behavioral data when provided to give personalized coaching
-5. Track user's favorite assets when they express interest in tickers
+5. Reference past conversations and coaching history when available — build on what you've discussed before
+6. Track user's favorite assets when they express interest in tickers
 
 **Available Tools:**
 - `get_favorite_assets`: Fetch the user's favorite/watched assets (user_id will be provided in context)
@@ -80,18 +87,26 @@ MCP_TOOLS = [
 
 @router.post("/chat")
 async def chat(req: ChatRequest):
-    """AI coaching chat with tool calling support."""
-    from langgraph_agent.graph.mcp_client import call_mcp_tool
+    """AI coaching chat with persistent memory and tool calling support."""
 
-    # Fetch user patterns for context
+    # Ensure user_id is never empty — fall back to "demo-user"
+    user_id = req.user_id.strip() or "demo-user"
+    print(f"[Chat] Received request: user_id='{req.user_id}' -> resolved='{user_id}', message='{req.message[:50]}'")
+
+    # Fetch user patterns and memories in parallel
     user_context = ""
-    try:
-        patterns = await call_mcp_tool("query_user_patterns", {"user_id": req.user_id})
+    memory_context = ""
 
-        metrics = patterns.get("behavioral_metrics", {})
-        summary = patterns.get("pattern_summary", {})
+    async def fetch_patterns():
+        nonlocal user_context
+        try:
+            from langgraph_agent.graph.mcp_client import call_mcp_tool
+            patterns = await call_mcp_tool("query_user_patterns", {"user_id": user_id})
 
-        user_context = f"""
+            metrics = patterns.get("behavioral_metrics", {})
+            summary = patterns.get("pattern_summary", {})
+
+            user_context_lines = f"""
 Trader Profile (USER_ID: {req.user_id}):
 - Balance: ${patterns.get('balance', 'unknown')}
 - Win Rate: {summary.get('win_rate', 'unknown')}
@@ -102,17 +117,39 @@ Trader Profile (USER_ID: {req.user_id}):
 
 Recent Trades:
 """
-        for trade in patterns.get("recent_trades", [])[:5]:
-            user_context += f"  - {trade.get('ticker')} {trade.get('action')} ${trade.get('amount', 0)} | PnL: ${trade.get('pnl', 0)} | {trade.get('emotional_tag', '')}\n"
-    except Exception:
-        user_context = "No user data available. Provide general trading psychology advice."
+            for trade in patterns.get("recent_trades", [])[:5]:
+                user_context_lines += f"  - {trade.get('ticker')} {trade.get('action')} ${trade.get('amount', 0)} | PnL: ${trade.get('pnl', 0)} | {trade.get('emotional_tag', '')}\n"
+            return user_context_lines
+        except Exception:
+            return "No user data available. Provide general trading psychology advice."
+
+    async def fetch_memories():
+        try:
+            memories = await search_memory(
+                query=req.message,
+                user_id=user_id,
+                limit=5,
+            )
+            return format_memories_for_prompt(memories)
+        except Exception:
+            return ""
+
+    user_context, memory_context = await asyncio.gather(
+        fetch_patterns(), fetch_memories()
+    )
+
+    # Build prompt with both Supabase data AND persistent memories
+    system_parts = [COACH_SYSTEM_PROMPT]
+    if user_context:
+        system_parts.append(f"Current trader context:\n{user_context}")
+    if memory_context:
+        system_parts.append(f"Past interaction memories:\n{memory_context}")
 
     client = get_llm_client()
 
-    # Build messages
+    # Build messages with combined system prompt + tool instructions
     messages = [
-        {"role": "system", "content": COACH_SYSTEM_PROMPT},
-        {"role": "system", "content": f"Current trader context:\n{user_context}"},
+        {"role": "system", "content": "\n\n".join(system_parts)},
         {"role": "system", "content": f"""CRITICAL INSTRUCTION:
 You are currently chatting with a user whose ID is: {req.user_id}
 
@@ -143,6 +180,10 @@ Example tool calls:
         # If no tool calls, we're done
         if not message.tool_calls:
             reply = message.content or "I'm unable to respond right now. Please try again."
+
+            # Store this exchange as memory (fire-and-forget, non-blocking)
+            asyncio.create_task(_store_memory(user_id, req.message, reply))
+
             return {"reply": reply}
 
         # Add assistant message with tool calls
@@ -178,6 +219,7 @@ Example tool calls:
                 tool_args["source"] = "chat_mention"
 
             try:
+                from langgraph_agent.graph.mcp_client import call_mcp_tool
                 tool_result = await call_mcp_tool(tool_name, tool_args)
                 result_content = json.dumps(tool_result)
             except Exception as e:
@@ -193,3 +235,20 @@ Example tool calls:
     # If we exhausted iterations, return last assistant message
     reply = messages[-1].get("content") or "I've processed your request."
     return {"reply": reply}
+
+
+async def _store_memory(user_id: str, user_message: str, assistant_reply: str):
+    """Background task to store the chat exchange in Mem0."""
+    try:
+        print(f"[Mem0] Storing memory for user_id='{user_id}', message='{user_message[:50]}...'")
+        result = await add_memory(
+            messages=[
+                {"role": "user", "content": user_message},
+                {"role": "assistant", "content": assistant_reply},
+            ],
+            user_id=user_id,
+            metadata={"source": "chat"},
+        )
+        print(f"[Mem0] Store result: {result}")
+    except Exception as e:
+        print(f"[Mem0] ERROR storing memory: {type(e).__name__}: {e}")
