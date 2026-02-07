@@ -49,10 +49,11 @@ def _save_drafts(sb, drafts: list[dict], event_id: str | None = None, result: di
     return saved
 
 
-def _save_newsletters(sb, result: dict, event_id: str, ticker: str) -> list[dict]:
-    """Create user_newsletters entries for all users from analysis results.
-    
-    Includes fact-checking metadata (is_verified, retry_count, validation summary).
+def _save_newsletters(sb, result: dict, event_id: str, ticker: str, user_id: str = "all") -> list[dict]:
+    """Create user_newsletters entries for specified user(s) from analysis results.
+
+    Args:
+        user_id: Specific user ID, or "all" to generate for all users (default: "all")
     """
     correlation = result.get("correlation_result", {})
     news = result.get("news_articles", [])
@@ -87,9 +88,12 @@ def _save_newsletters(sb, result: dict, event_id: str, ticker: str) -> list[dict
     retry_count = result.get("retry_count", 0)
     validation_logs = result.get("validation_logs", [])
 
-    # Get all users
-    users_resp = sb.table("users").select("id").execute()
-    users = users_resp.data or []
+     # Get users based on user_id parameter
+    if user_id == "all":
+        users_resp = sb.table("users").select("id").execute()
+        users = users_resp.data or []
+    else:
+        users = [{"id": user_id}]
 
     saved = []
     for user in users:
@@ -231,10 +235,10 @@ async def run_analysis_with_event(
     # Save content drafts linked to event (with fact-checking data)
     saved_drafts = _save_drafts(sb, drafts, event_id=event_id, result=result)
 
-    # Create newsletter entries for all users (only if anomaly detected)
+    # Create newsletter entries for specified user(s) (only if anomaly detected)
     saved_newsletters = []
     if is_anomaly:
-        saved_newsletters = _save_newsletters(sb, result, event_id=event_id, ticker=ticker)
+        saved_newsletters = _save_newsletters(sb, result, event_id=event_id, ticker=ticker, user_id=user_id)
 
     # Broadcast completion with event context
     await manager.broadcast({
