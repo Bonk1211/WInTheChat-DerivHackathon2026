@@ -122,7 +122,7 @@ function ChatPageInner() {
     contextProcessed.current = true;
 
     try {
-      const context = JSON.parse(atob(contextParam));
+      const context = JSON.parse(decodeURIComponent(atob(contextParam)));
       const { ticker, headline, summary, coaching_snippet, change_pct, timeframe, sentiment } = context;
 
       // Format timeframe for display
