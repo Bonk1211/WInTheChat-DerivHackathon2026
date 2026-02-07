@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import CollectedInsights from "./CollectedInsights";
 import TwitterDraftPreview from "./TwitterDraftPreview";
 import { generateImage } from "@/lib/api";
@@ -55,10 +55,11 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
     const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
     const [localDrafts, setLocalDrafts] = useState<Draft[]>(drafts);
 
-    // Sync local drafts when props change
-    if (drafts.length > 0 && localDrafts.length === 0) {
+    // Sync local drafts whenever the drafts prop changes
+    useEffect(() => {
         setLocalDrafts(drafts);
-    }
+        setCompletedIds(new Set());
+    }, [drafts]);
 
     // Filter out completed drafts locally for smooth UI flow
     const pendingDrafts = localDrafts.filter((d) => d.status === "pending" && !completedIds.has(d.id));
