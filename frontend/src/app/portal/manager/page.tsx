@@ -69,9 +69,9 @@ export default function ManagerPortal() {
   const handleRunAnalysis = async () => {
     try {
       await runEventTrigger({
-        ticker: "AAPL",
-        event_type: "price_spike",
-        change_pct: 12.3,
+        ticker: "NVDA",
+        event_type: "price_drop",
+        change_pct: 11.1,
         timeframe: "2h"
       }, "demo-user", "buffett");
     } catch {
