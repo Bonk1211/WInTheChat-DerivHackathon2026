@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /* ============================================
    WInTheChat — Deriv-Inspired Design System
@@ -122,7 +123,12 @@ body {
 }
 
 /* ---- Typography Utilities ---- */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-primary);
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -139,13 +145,16 @@ h1, h2, h3, h4, h5, h6 {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--background);
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--background-tertiary);
   border-radius: var(--radius-full);
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
@@ -162,6 +171,7 @@ h1, h2, h3, h4, h5, h6 {
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -173,6 +183,7 @@ h1, h2, h3, h4, h5, h6 {
     transform: translateY(100%);
     opacity: 0;
   }
+
   to {
     transform: translateY(0);
     opacity: 1;
@@ -184,6 +195,7 @@ h1, h2, h3, h4, h5, h6 {
     transform: scale(0.95);
     opacity: 0;
   }
+
   to {
     transform: scale(1);
     opacity: 1;
@@ -191,9 +203,12 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @keyframes pulseGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(255, 68, 79, 0.4);
   }
+
   50% {
     box-shadow: 0 0 0 8px rgba(255, 68, 79, 0);
   }
@@ -203,6 +218,7 @@ h1, h2, h3, h4, h5, h6 {
   0% {
     background-position: -200% 0;
   }
+
   100% {
     background-position: 200% 0;
   }
@@ -226,12 +242,10 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ---- Skeleton Loading ---- */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--background-tertiary) 25%,
-    var(--card-border) 50%,
-    var(--background-tertiary) 75%
-  );
+  background: linear-gradient(90deg,
+      var(--background-tertiary) 25%,
+      var(--card-border) 50%,
+      var(--background-tertiary) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
   border-radius: var(--radius-m);
@@ -241,6 +255,7 @@ h1, h2, h3, h4, h5, h6 {
 .hover-lift {
   transition: transform var(--transition-base), box-shadow var(--transition-base);
 }
+
 .hover-lift:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-l);
@@ -264,6 +279,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ---- Reduced Motion ---- */
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -271,4 +287,105 @@ h1, h2, h3, h4, h5, h6 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---- Prose/Markdown Styling for Dark Theme ---- */
+.prose-chat {
+  color: var(--foreground);
+  line-height: 1.7;
+}
+
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  color: var(--text-primary);
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-family: var(--font-primary);
+}
+
+.prose-chat h1 {
+  font-size: 1.5rem;
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 0.3rem;
+}
+
+.prose-chat h2 {
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prose-chat h2::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+  background: var(--primary);
+  border-radius: 2px;
+}
+
+.prose-chat h3 {
+  font-size: 1.1rem;
+  color: var(--primary-light);
+}
+
+.prose-chat p {
+  margin: 0.8rem 0;
+}
+
+.prose-chat ul,
+.prose-chat ol {
+  margin: 1rem 0;
+  padding-left: 1.5rem;
+}
+
+.prose-chat li {
+  margin: 0.4rem 0;
+}
+
+.prose-chat li::marker {
+  color: var(--primary);
+}
+
+.prose-chat code {
+  color: var(--primary-light);
+  background: rgba(255, 68, 79, 0.1);
+  padding: 0.2rem 0.4rem;
+  border-radius: 6px;
+  font-size: 0.9em;
+  font-family: 'Inter', monospace;
+  border: 1px solid rgba(255, 68, 79, 0.2);
+}
+
+.prose-chat pre {
+  background: #000000;
+  padding: 1rem;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin: 1.2rem 0;
+  border: 1px solid var(--card-border);
+}
+
+.prose-chat pre code {
+  background: transparent;
+  padding: 0;
+  border: none;
+  color: var(--foreground);
+}
+
+.prose-chat strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.prose-chat blockquote {
+  border-left: 4px solid var(--primary);
+  background: rgba(255, 68, 79, 0.05);
+  padding: 0.8rem 1.2rem;
+  margin: 1.2rem 0;
+  border-radius: 0 8px 8px 0;
+  color: var(--text-secondary);
 }
