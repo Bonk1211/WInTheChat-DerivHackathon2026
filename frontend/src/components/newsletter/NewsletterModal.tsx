@@ -82,7 +82,8 @@ export default function NewsletterModal({ event, onClose }: Props) {
       timeframe: event.timeframe || "",
       sentiment: event.sentiment,
     };
-    const encoded = btoa(JSON.stringify(context));
+    // Use encodeURIComponent to handle UTF-8 characters properly
+    const encoded = btoa(encodeURIComponent(JSON.stringify(context)));
     router.push(`/portal/user/chat?context=${encoded}`);
   };
 
