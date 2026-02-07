@@ -129,11 +129,10 @@ export default function TestChatbotPage() {
             {/* Message bubble */}
             <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                  msg.role === "user"
+                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${msg.role === "user"
                     ? "bg-[var(--primary)] text-white"
                     : "bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)]"
-                }`}
+                  }`}
               >
                 {msg.role === "assistant" && (
                   <div className="mb-1 text-xs font-medium text-[var(--accent)]">
@@ -178,7 +177,7 @@ export default function TestChatbotPage() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
             placeholder={`Try: "What's the price of AAPL?" or "Get news sentiment for NVDA"`}
-            className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2.5 text-sm text-white placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none"
+            className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2.5 text-sm text-white placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none "
           />
           <button
             onClick={handleSend}

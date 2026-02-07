@@ -1,7 +1,24 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { sendTestChat } from "@/lib/api";
+
+const PRESET_QUESTIONS = [
+  {
+    label: "📈 BTC Price Trend",
+    question: "What is the current price trend for BTC-USD? Give me insights on recent movements.",
+  },
+  {
+    label: "📊 NVDA Stock Analysis",
+    question: "Analyze the current NVDA stock price and recent news sentiment.",
+  },
+  {
+    label: "💡 Trading Advice",
+    question: "What trading strategies would you recommend for a beginner looking to invest in crypto?",
+  },
+];
 
 interface ToolCallInfo {
   name: string;
@@ -27,14 +44,14 @@ function loadMessages(): Message[] {
   try {
     const stored = sessionStorage.getItem(STORAGE_KEY);
     if (stored) return JSON.parse(stored);
-  } catch {}
+  } catch { }
   return [DEFAULT_MESSAGE];
 }
 
 function saveMessages(messages: Message[]) {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-  } catch {}
+  } catch { }
 }
 
 function ToolCallCard({ tc, index }: { tc: ToolCallInfo; index: number }) {
@@ -142,18 +159,44 @@ export default function ChatPage() {
           <div key={i}>
             <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                  msg.role === "user"
-                    ? "bg-[var(--primary)] text-white"
-                    : "bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)]"
-                }`}
+                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${msg.role === "user"
+                  ? "bg-[var(--primary)] text-white"
+                  : "bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)]"
+                  }`}
               >
                 {msg.role === "assistant" && (
                   <div className="mb-1 text-xs font-medium text-[var(--accent)]">
                     AI Coach
                   </div>
                 )}
-                <div className="whitespace-pre-wrap">{msg.content}</div>
+                {msg.role === "assistant" ? (
+                  <div className="prose-chat">
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        table: ({ node, ...props }) => (
+                          <div className="overflow-x-auto my-4 rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
+                            <table {...props} className="w-full border-collapse" />
+                          </div>
+                        ),
+                        // Override global styles where necessary to ensure consistency
+                        th: ({ node, ...props }) => (
+                          <th {...props} className="bg-[var(--background-secondary)] px-4 py-3 text-left font-semibold text-[var(--text-primary)] border-b border-[var(--card-border)] whitespace-nowrap" />
+                        ),
+                        td: ({ node, ...props }) => (
+                          <td {...props} className="px-4 py-3 border-b border-[var(--card-border)] last:border-0 text-[var(--text-secondary)]" />
+                        ),
+                        a: ({ node, ...props }) => (
+                          <a {...props} target="_blank" rel="noopener noreferrer" className="text-[var(--primary)] hover:underline" />
+                        )
+                      }}
+                    >
+                      {msg.content}
+                    </ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                )}
               </div>
             </div>
 
@@ -180,6 +223,46 @@ export default function ChatPage() {
         )}
         <div ref={messagesEndRef} />
       </div>
+
+      {/* Preset Questions - shown when only the default message exists */}
+      {messages.length === 1 && !loading && (
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {PRESET_QUESTIONS.map((preset, idx) => (
+            <button
+              key={idx}
+              onClick={() => {
+                setInput(preset.question);
+                setTimeout(() => {
+                  const userMsg: Message = { role: "user", content: preset.question };
+                  setMessages((prev) => [...prev, userMsg]);
+                  setInput("");
+                  setLoading(true);
+                  sendTestChat([...messages, userMsg].map(({ role, content }) => ({ role, content })))
+                    .then(({ reply, tool_calls }) => {
+                      setMessages((prev) => [
+                        ...prev,
+                        { role: "assistant", content: reply, toolCalls: tool_calls.length > 0 ? tool_calls : undefined },
+                      ]);
+                    })
+                    .catch((err) => {
+                      setMessages((prev) => [
+                        ...prev,
+                        { role: "assistant", content: `Error: ${err instanceof Error ? err.message : "Unknown error"}` },
+                      ]);
+                    })
+                    .finally(() => setLoading(false));
+                }, 0);
+              }}
+              className="flex flex-col items-start gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 text-left transition hover:border-[var(--primary)] hover:bg-[var(--card-hover)] group cursor-pointer"
+            >
+              <span className="text-lg">{preset.label}</span>
+              <span className="text-xs text-[var(--muted)] group-hover:text-[var(--foreground)] line-clamp-2">
+                {preset.question}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Input */}
       <div className="mt-4 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4">
