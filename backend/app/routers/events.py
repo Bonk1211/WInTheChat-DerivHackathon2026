@@ -1,14 +1,18 @@
 """Events endpoints - manual market event trigger and listing."""
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Query
 from pydantic import BaseModel
 
 router = APIRouter(tags=["events"])
 
+EventType = Literal["price_drop", "price_spike", "volume_surge"]
+
 
 class EventTriggerRequest(BaseModel):
     ticker: str
-    event_type: str = "price_drop"  # price_drop, price_spike, volume_surge
+    event_type: EventType = "price_drop"
     change_pct: float
     timeframe: str = "2h"
     threshold: float | None = None

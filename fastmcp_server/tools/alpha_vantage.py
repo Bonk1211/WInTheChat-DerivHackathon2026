@@ -1,7 +1,10 @@
 """Alpha Vantage tools: News Sentiment & Stock Quote."""
 
+import logging
 import os
 import httpx
+
+logger = logging.getLogger(__name__)
 
 ALPHA_VANTAGE_BASE = "https://www.alphavantage.co/query"
 
@@ -129,70 +132,98 @@ async def get_news_sentiment(
     """
     api_key = os.getenv("ALPHAADVANTAGE_API_KEY", "")
 
-    if api_key:
-        try:
-            params = {
-                "function": "NEWS_SENTIMENT",
-                "tickers": tickers,
-                "sort": sort,
-                "limit": min(limit, 1000),
-                "apikey": api_key,
-            }
-            if topics:
-                params["topics"] = topics
-            if time_from:
-                params["time_from"] = time_from
+    if not api_key:
+        logger.warning("[AlphaVantage] ALPHAADVANTAGE_API_KEY not set — returning empty results")
+        return {
+            "ticker": tickers,
+            "sentiment_score_avg": 0.0,
+            "sentiment_label": "Neutral",
+            "article_count": 0,
+            "articles": [],
+            "source": "none",
+            "error": "ALPHAADVANTAGE_API_KEY not configured",
+        }
 
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(ALPHA_VANTAGE_BASE, params=params)
-                resp.raise_for_status()
-                data = resp.json()
+    try:
+        params = {
+            "function": "NEWS_SENTIMENT",
+            "tickers": tickers,
+            "sort": sort,
+            "limit": min(limit, 1000),
+            "apikey": api_key,
+        }
+        if topics:
+            params["topics"] = topics
+        if time_from:
+            params["time_from"] = time_from
 
-            feed = data.get("feed", [])
-            articles = []
-            total_score = 0.0
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(ALPHA_VANTAGE_BASE, params=params)
+            resp.raise_for_status()
+            data = resp.json()
 
-            for item in feed[:limit]:
-                # Get ticker-specific sentiment if available
-                ticker_sentiments = item.get("ticker_sentiment", [])
-                primary_ticker = tickers.split(",")[0].upper()
-                ticker_score = None
-                for ts in ticker_sentiments:
-                    if ts.get("ticker", "").upper() == primary_ticker:
-                        ticker_score = float(ts.get("ticker_sentiment_score", 0))
-                        break
-
-                overall_score = float(item.get("overall_sentiment_score", 0))
-                score = ticker_score if ticker_score is not None else overall_score
-                total_score += score
-
-                articles.append({
-                    "title": item.get("title", ""),
-                    "source": item.get("source", ""),
-                    "time_published": item.get("time_published", ""),
-                    "sentiment_score": round(score, 4),
-                    "sentiment_label": item.get("overall_sentiment_label", "Neutral"),
-                    "summary": item.get("summary", "")[:300],
-                    "url": item.get("url", ""),
-                })
-
-            avg_score = round(total_score / len(articles), 4) if articles else 0.0
-
+        if "Information" in data:
+            logger.error("[AlphaVantage] API rate limited: %s", data["Information"])
             return {
                 "ticker": tickers,
-                "sentiment_score_avg": avg_score,
-                "sentiment_label": _score_to_label(avg_score),
-                "article_count": len(articles),
-                "articles": articles,
+                "sentiment_score_avg": 0.0,
+                "sentiment_label": "Neutral",
+                "article_count": 0,
+                "articles": [],
+                "source": "api_error",
+                "error": data["Information"],
             }
-        except Exception:
-            pass
 
-    # Mock fallback
-    primary = tickers.split(",")[0].upper()
-    if primary in MOCK_SENTIMENT:
-        return MOCK_SENTIMENT[primary]
-    return MOCK_SENTIMENT["NVDA"] | {"ticker": tickers}
+        feed = data.get("feed", [])
+        articles = []
+        total_score = 0.0
+
+        for item in feed[:limit]:
+            # Get ticker-specific sentiment if available
+            ticker_sentiments = item.get("ticker_sentiment", [])
+            primary_ticker = tickers.split(",")[0].upper()
+            ticker_score = None
+            for ts in ticker_sentiments:
+                if ts.get("ticker", "").upper() == primary_ticker:
+                    ticker_score = float(ts.get("ticker_sentiment_score", 0))
+                    break
+
+            overall_score = float(item.get("overall_sentiment_score", 0))
+            score = ticker_score if ticker_score is not None else overall_score
+            total_score += score
+
+            articles.append({
+                "title": item.get("title", ""),
+                "source": item.get("source", ""),
+                "time_published": item.get("time_published", ""),
+                "sentiment_score": round(score, 4),
+                "sentiment_label": item.get("overall_sentiment_label", "Neutral"),
+                "summary": item.get("summary", "")[:300],
+                "url": item.get("url", ""),
+            })
+
+        avg_score = round(total_score / len(articles), 4) if articles else 0.0
+
+        logger.info("[AlphaVantage] NEWS_SENTIMENT returned %d articles for tickers=%s", len(articles), tickers)
+        return {
+            "ticker": tickers,
+            "sentiment_score_avg": avg_score,
+            "sentiment_label": _score_to_label(avg_score),
+            "article_count": len(articles),
+            "articles": articles,
+            "source": "alphavantage_api",
+        }
+    except Exception as e:
+        logger.error("[AlphaVantage] NEWS_SENTIMENT request failed: %s — returning empty results", e)
+        return {
+            "ticker": tickers,
+            "sentiment_score_avg": 0.0,
+            "sentiment_label": "Neutral",
+            "article_count": 0,
+            "articles": [],
+            "source": "api_error",
+            "error": str(e),
+        }
 
 
 async def get_alpha_stock_quote(ticker: str) -> dict:
@@ -205,41 +236,65 @@ async def get_alpha_stock_quote(ticker: str) -> dict:
         Dict with price, change, volume, and trading day info
     """
     api_key = os.getenv("ALPHAADVANTAGE_API_KEY", "")
+    ticker_upper = ticker.upper()
 
-    if api_key:
-        try:
-            params = {
-                "function": "GLOBAL_QUOTE",
-                "symbol": ticker.upper(),
-                "apikey": api_key,
+    if not api_key:
+        logger.warning("[AlphaVantage] ALPHAADVANTAGE_API_KEY not set — returning empty results")
+        return {
+            "ticker": ticker_upper,
+            "source": "none",
+            "error": "ALPHAADVANTAGE_API_KEY not configured",
+        }
+
+    try:
+        params = {
+            "function": "GLOBAL_QUOTE",
+            "symbol": ticker_upper,
+            "apikey": api_key,
+        }
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(ALPHA_VANTAGE_BASE, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+
+        if "Information" in data:
+            logger.error("[AlphaVantage] API rate limited: %s", data["Information"])
+            return {
+                "ticker": ticker_upper,
+                "source": "api_error",
+                "error": data["Information"],
             }
 
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(ALPHA_VANTAGE_BASE, params=params)
-                resp.raise_for_status()
-                data = resp.json()
+        quote = data.get("Global Quote", {})
+        if quote:
+            logger.info("[AlphaVantage] GLOBAL_QUOTE returned data for ticker=%s", ticker_upper)
+            return {
+                "ticker": ticker_upper,
+                "price": float(quote.get("05. price", 0)),
+                "change": float(quote.get("09. change", 0)),
+                "change_pct": quote.get("10. change percent", "0%"),
+                "volume": int(quote.get("06. volume", 0)),
+                "high": float(quote.get("03. high", 0)),
+                "low": float(quote.get("04. low", 0)),
+                "previous_close": float(quote.get("08. previous close", 0)),
+                "latest_trading_day": quote.get("07. latest trading day", ""),
+                "source": "alphavantage_api",
+            }
 
-            quote = data.get("Global Quote", {})
-            if quote:
-                return {
-                    "ticker": ticker.upper(),
-                    "price": float(quote.get("05. price", 0)),
-                    "change": float(quote.get("09. change", 0)),
-                    "change_pct": quote.get("10. change percent", "0%"),
-                    "volume": int(quote.get("06. volume", 0)),
-                    "high": float(quote.get("03. high", 0)),
-                    "low": float(quote.get("04. low", 0)),
-                    "previous_close": float(quote.get("08. previous close", 0)),
-                    "latest_trading_day": quote.get("07. latest trading day", ""),
-                }
-        except Exception:
-            pass
-
-    # Mock fallback
-    ticker_upper = ticker.upper()
-    if ticker_upper in MOCK_QUOTES:
-        return MOCK_QUOTES[ticker_upper]
-    return MOCK_QUOTES["AAPL"] | {"ticker": ticker_upper}
+        logger.warning("[AlphaVantage] GLOBAL_QUOTE returned empty data for ticker=%s", ticker_upper)
+        return {
+            "ticker": ticker_upper,
+            "source": "api_error",
+            "error": "No quote data returned",
+        }
+    except Exception as e:
+        logger.error("[AlphaVantage] GLOBAL_QUOTE request failed: %s — returning empty results", e)
+        return {
+            "ticker": ticker_upper,
+            "source": "api_error",
+            "error": str(e),
+        }
 
 
 def _score_to_label(score: float) -> str:

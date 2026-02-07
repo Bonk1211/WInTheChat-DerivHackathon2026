@@ -1,7 +1,10 @@
 """MediaStack tool: General news search and retrieval."""
 
+import logging
 import os
 import httpx
+
+logger = logging.getLogger(__name__)
 
 MEDIASTACK_BASE = "http://api.mediastack.com/v1/news"
 
@@ -113,54 +116,71 @@ async def search_mediastack_news(
     """
     api_key = os.getenv("MEDIASTACK_API_KEY", "")
 
-    if api_key:
-        try:
-            params = {
-                "access_key": api_key,
-                "keywords": keywords,
-                "countries": countries,
-                "languages": languages,
-                "sort": sort,
-                "limit": min(limit, 100),
-            }
-            if categories:
-                params["categories"] = categories
+    if not api_key:
+        logger.warning("[MediaStack] MEDIASTACK_API_KEY not set — returning empty results")
+        return {
+            "keywords": keywords,
+            "article_count": 0,
+            "articles": [],
+            "source": "none",
+            "error": "MEDIASTACK_API_KEY not configured",
+        }
 
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(MEDIASTACK_BASE, params=params)
-                resp.raise_for_status()
-                data = resp.json()
+    try:
+        params = {
+            "access_key": api_key,
+            "keywords": keywords,
+            "countries": countries,
+            "languages": languages,
+            "sort": sort,
+            "limit": min(limit, 100),
+        }
+        if categories:
+            params["categories"] = categories
 
-            if "error" in data:
-                raise ValueError(data["error"].get("message", "API error"))
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(MEDIASTACK_BASE, params=params)
+            resp.raise_for_status()
+            data = resp.json()
 
-            articles = []
-            for item in data.get("data", []):
-                articles.append({
-                    "title": item.get("title", ""),
-                    "source": item.get("source", ""),
-                    "author": item.get("author", ""),
-                    "description": item.get("description", ""),
-                    "url": item.get("url", ""),
-                    "category": item.get("category", "general"),
-                    "published_at": item.get("published_at", ""),
-                    "country": item.get("country", ""),
-                    "language": item.get("language", ""),
-                })
-
+        if "error" in data:
+            error_msg = data["error"].get("message", "API error")
+            logger.error("[MediaStack] API returned error: %s", error_msg)
             return {
                 "keywords": keywords,
-                "article_count": len(articles),
-                "articles": articles,
+                "article_count": 0,
+                "articles": [],
+                "source": "api_error",
+                "error": error_msg,
             }
-        except Exception:
-            pass
 
-    # Mock fallback - try matching by keyword/category
-    keywords_lower = keywords.lower()
-    for key, mock in MOCK_NEWS.items():
-        if key in keywords_lower:
-            return mock | {"keywords": keywords}
+        articles = []
+        for item in data.get("data", []):
+            articles.append({
+                "title": item.get("title", ""),
+                "source": item.get("source", ""),
+                "author": item.get("author", ""),
+                "description": item.get("description", ""),
+                "url": item.get("url", ""),
+                "category": item.get("category", "general"),
+                "published_at": item.get("published_at", ""),
+                "country": item.get("country", ""),
+                "language": item.get("language", ""),
+            })
 
-    # Default fallback
-    return MOCK_NEWS["business"] | {"keywords": keywords}
+        logger.info("[MediaStack] API returned %d articles for keywords=%r", len(articles), keywords)
+        return {
+            "keywords": keywords,
+            "article_count": len(articles),
+            "articles": articles,
+            "source": "mediastack_api",
+        }
+    except Exception as e:
+        logger.error("[MediaStack] API request failed: %s — returning empty results", e)
+        return {
+            "keywords": keywords,
+            "article_count": 0,
+            "articles": [],
+            "source": "api_error",
+            "error": str(e),
+        }

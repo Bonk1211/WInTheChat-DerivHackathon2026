@@ -1,7 +1,10 @@
 """Tool 2: Search market-moving news via NewsData.io."""
 
+import logging
 import os
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 # Mock fallback data
 MOCK_NEWS = {
@@ -59,59 +62,70 @@ async def search_market_moving_news(ticker: str, timeframe: str = "7d") -> dict:
         Dict with list of news article metadata (title, sentiment, summary)
     """
     api_key = os.getenv("NEWSDATA_API_KEY", "")
-
-    if api_key:
-        try:
-            from newsdataapi import NewsDataApiClient
-
-            client = NewsDataApiClient(apikey=api_key)
-
-            # Map ticker to search terms
-            company_names = {
-                "NVDA": "NVIDIA",
-                "AAPL": "Apple",
-                "TSLA": "Tesla",
-                "MSFT": "Microsoft",
-                "GOOGL": "Google Alphabet",
-                "AMZN": "Amazon",
-                "META": "Meta Facebook",
-            }
-            query = company_names.get(ticker.upper(), ticker)
-
-            response = client.news_api(
-                q=f"{query} stock market",
-                language="en",
-                category="business,technology",
-                size=5,
-            )
-
-            articles = []
-            for article in (response.get("results") or []):
-                articles.append({
-                    "article_id": article.get("article_id", ""),
-                    "title": article.get("title", ""),
-                    "source": article.get("source_name", ""),
-                    "published_at": article.get("pubDate", ""),
-                    "sentiment": article.get("sentiment", "neutral"),
-                    "ai_summary": article.get("ai_summary", article.get("description", "")[:200]),
-                    "category": (article.get("category") or ["general"])[0],
-                })
-
-            return {
-                "ticker": ticker.upper(),
-                "timeframe": timeframe,
-                "article_count": len(articles),
-                "articles": articles,
-            }
-        except Exception:
-            pass
-
-    # Mock fallback
     ticker_upper = ticker.upper()
-    articles = MOCK_NEWS.get(ticker_upper, MOCK_NEWS["NVDA"])
-    return {
-        "ticker": ticker_upper,
-        "timeframe": timeframe,
-        "article_count": len(articles),
-        "articles": articles,
-    }
+
+    if not api_key:
+        logger.warning("[NewsData] NEWSDATA_API_KEY not set — returning empty results")
+        return {
+            "ticker": ticker_upper,
+            "timeframe": timeframe,
+            "article_count": 0,
+            "articles": [],
+            "source": "none",
+            "error": "NEWSDATA_API_KEY not configured",
+        }
+
+    try:
+        from newsdataapi import NewsDataApiClient
+
+        client = NewsDataApiClient(apikey=api_key)
+
+        # Map ticker to search terms
+        company_names = {
+            "NVDA": "NVIDIA",
+            "AAPL": "Apple",
+            "TSLA": "Tesla",
+            "MSFT": "Microsoft",
+            "GOOGL": "Google Alphabet",
+            "AMZN": "Amazon",
+            "META": "Meta Facebook",
+        }
+        query = company_names.get(ticker_upper, ticker)
+
+        response = client.news_api(
+            q=f"{query} stock market",
+            language="en",
+            category="business,technology",
+            size=5,
+        )
+
+        articles = []
+        for article in (response.get("results") or []):
+            articles.append({
+                "article_id": article.get("article_id", ""),
+                "title": article.get("title", ""),
+                "source": article.get("source_name", ""),
+                "published_at": article.get("pubDate", ""),
+                "sentiment": article.get("sentiment", "neutral"),
+                "ai_summary": article.get("ai_summary", article.get("description", "")[:200]),
+                "category": (article.get("category") or ["general"])[0],
+            })
+
+        logger.info("[NewsData] API returned %d articles for ticker=%s", len(articles), ticker_upper)
+        return {
+            "ticker": ticker_upper,
+            "timeframe": timeframe,
+            "article_count": len(articles),
+            "articles": articles,
+            "source": "newsdata_api",
+        }
+    except Exception as e:
+        logger.error("[NewsData] API request failed: %s — returning empty results", e)
+        return {
+            "ticker": ticker_upper,
+            "timeframe": timeframe,
+            "article_count": 0,
+            "articles": [],
+            "source": "api_error",
+            "error": str(e),
+        }
