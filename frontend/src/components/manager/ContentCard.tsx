@@ -23,11 +23,11 @@ interface Props {
 const personaColors: Record<string, { bg: string; border: string; label: string }> = {
   buffett: { bg: "bg-emerald-500/15", border: "border-emerald-500/40", label: "Buffett" },
   trump: { bg: "bg-orange-500/15", border: "border-orange-500/40", label: "Trump" },
-  burry: { bg: "bg-red-500/15", border: "border-red-500/40", label: "Burry" },
+  burry: { bg: "bg-[var(--primary)]/15", border: "border-[var(--primary)]/40", label: "Burry" },
 };
 
 const platformIcons: Record<string, string> = {
-  x: "𝕏",
+  x: "\u{1D54F}",
   linkedin: "in",
 };
 
@@ -66,33 +66,33 @@ export default function ContentCard({ draft, onUpdated }: Props) {
 
   return (
     <div
-      className={`rounded-xl border bg-[var(--card)] p-4 transition ${
+      className={`rounded-xl border bg-[var(--card)] p-5 transition-all hover-lift ${
         isActioned
           ? draft.status === "approved"
-            ? "border-green-500/40 opacity-75"
-            : "border-red-500/40 opacity-60"
-          : "border-[var(--card-border)]"
+            ? "border-[var(--success)]/40 opacity-75"
+            : "border-[var(--danger)]/40 opacity-60"
+          : "border-[var(--card-border)] hover:border-[var(--primary)]/30"
       }`}
     >
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--background)] text-xs font-bold">
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--background-tertiary)] text-xs font-bold text-[var(--text-secondary)]">
             {platformIcons[draft.platform] || draft.platform}
           </span>
-          <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${persona.bg} ${persona.border}`}>
+          <span className={`rounded-full border px-3 py-1 text-xs font-bold ${persona.bg} ${persona.border}`}>
             {persona.label}
           </span>
-          <span className="rounded bg-[var(--background)] px-2 py-0.5 text-xs font-bold">
+          <span className="rounded-md bg-[var(--background-tertiary)] px-2.5 py-1 text-xs font-bold text-[var(--foreground)]">
             {draft.ticker}
           </span>
         </div>
         {isActioned && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+            className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${
               draft.status === "approved"
-                ? "bg-green-500/20 text-green-400"
-                : "bg-red-500/20 text-red-400"
+                ? "bg-[var(--success)]/15 text-[var(--success)]"
+                : "bg-[var(--danger)]/15 text-[var(--danger)]"
             }`}
           >
             {draft.status}
@@ -102,45 +102,45 @@ export default function ContentCard({ draft, onUpdated }: Props) {
 
       {/* Event summary */}
       {draft.event_summary && (
-        <p className="mb-2 text-xs text-[var(--muted)]">{draft.event_summary}</p>
+        <p className="mb-3 text-xs text-[var(--text-muted)] leading-relaxed">{draft.event_summary}</p>
       )}
 
       {/* Content */}
-      <div className="mb-3 rounded-lg bg-[var(--background)] p-3 text-sm leading-relaxed whitespace-pre-wrap">
+      <div className="mb-4 rounded-lg bg-[var(--background)] p-4 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
         {draft.content}
       </div>
 
       {/* Correlation badge */}
       {draft.correlation_score != null && (
-        <div className="mb-3">
-          <span className="text-xs text-[var(--muted)]">
-            Correlation: {(draft.correlation_score * 100).toFixed(0)}%
+        <div className="mb-4">
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            Correlation: <span className="text-[var(--primary)]">{(draft.correlation_score * 100).toFixed(0)}%</span>
           </span>
         </div>
       )}
 
       {/* Actions */}
       {!isActioned && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex gap-2">
             <button
               onClick={() => handleAction("approved")}
               disabled={loading}
-              className="flex-1 rounded-lg bg-[var(--success)]/15 py-2 text-sm font-medium text-[var(--success)] transition hover:bg-[var(--success)]/25 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-[var(--success)]/30 bg-[var(--success)]/10 py-2.5 text-sm font-bold text-[var(--success)] transition-all hover:bg-[var(--success)]/20 disabled:opacity-50"
             >
               Approve
             </button>
             <button
               onClick={() => handleAction("declined")}
               disabled={loading}
-              className="flex-1 rounded-lg bg-[var(--danger)]/15 py-2 text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger)]/25 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 py-2.5 text-sm font-bold text-[var(--danger)] transition-all hover:bg-[var(--danger)]/20 disabled:opacity-50"
             >
               Decline
             </button>
             <button
               onClick={() => setShowReprompt(!showReprompt)}
               disabled={loading}
-              className="flex-1 rounded-lg bg-[var(--primary)]/15 py-2 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary)]/25 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-[var(--primary)]/30 bg-[var(--primary)]/10 py-2.5 text-sm font-bold text-[var(--primary)] transition-all hover:bg-[var(--primary)]/20 disabled:opacity-50"
             >
               Edit
             </button>

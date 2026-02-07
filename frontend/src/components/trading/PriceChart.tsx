@@ -19,7 +19,7 @@ interface Props {
 export default function PriceChart({ data, ticker }: Props) {
   if (!data.length) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-xl border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted)]">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-[var(--card-border)] bg-[var(--card)] text-[var(--text-muted)]">
         No price data available
       </div>
     );
@@ -32,16 +32,16 @@ export default function PriceChart({ data, ticker }: Props) {
   const changePct = (((lastClose - firstClose) / firstClose) * 100).toFixed(2);
 
   return (
-    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-5">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-m)]">
+      <div className="mb-5 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">{ticker}</h2>
-          <p className="text-2xl font-bold">${lastClose.toFixed(2)}</p>
+          <h2 className="text-lg font-bold tracking-tight">{ticker}</h2>
+          <p className="text-3xl font-bold">${lastClose.toFixed(2)}</p>
         </div>
         <span
-          className="rounded-full px-3 py-1 text-sm font-medium"
+          className="rounded-full px-4 py-1.5 text-sm font-bold"
           style={{
-            backgroundColor: isPositive ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)",
+            backgroundColor: isPositive ? "rgba(75, 181, 67, 0.15)" : "rgba(239, 68, 68, 0.15)",
             color,
           }}
         >
@@ -58,23 +58,27 @@ export default function PriceChart({ data, ticker }: Props) {
               <stop offset="95%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--card-border)" />
           <XAxis
             dataKey="date"
-            tick={{ fill: "#737373", fontSize: 12 }}
+            tick={{ fill: "var(--text-muted)", fontSize: 12, fontFamily: "Inter, sans-serif" }}
             tickFormatter={(val) => val.slice(5)}
+            stroke="var(--card-border)"
           />
           <YAxis
-            tick={{ fill: "#737373", fontSize: 12 }}
+            tick={{ fill: "var(--text-muted)", fontSize: 12, fontFamily: "Inter, sans-serif" }}
             domain={["auto", "auto"]}
             tickFormatter={(val) => `$${val}`}
+            stroke="var(--card-border)"
           />
           <Tooltip
             contentStyle={{
-              background: "#141414",
-              border: "1px solid #262626",
-              borderRadius: "8px",
-              color: "#ededed",
+              background: "var(--background-secondary)",
+              border: "1px solid var(--card-border)",
+              borderRadius: "var(--radius-m)",
+              color: "var(--foreground)",
+              fontFamily: "Inter, sans-serif",
+              fontSize: "13px",
             }}
             formatter={(value: number) => [`$${value.toFixed(2)}`, "Close"]}
             labelFormatter={(label) => `Date: ${label}`}

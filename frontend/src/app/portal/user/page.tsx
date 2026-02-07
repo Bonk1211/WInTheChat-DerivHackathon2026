@@ -57,24 +57,24 @@ export default function UserPortal() {
   const prices = DEMO_PRICES[ticker] || DEMO_PRICES.NVDA;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Left: Terminal */}
       <div className="lg:col-span-1">
         <TerminalPanel onTradeExecuted={loadTrades} />
       </div>
 
       {/* Right: Chart + History */}
-      <div className="lg:col-span-2 space-y-4">
+      <div className="lg:col-span-2 space-y-6">
         {/* Ticker selector */}
         <div className="flex gap-2">
           {["NVDA", "AAPL", "TSLA", "MSFT"].map((t) => (
             <button
               key={t}
               onClick={() => setTicker(t)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
                 ticker === t
-                  ? "bg-[var(--primary)] text-white"
-                  : "border border-[var(--card-border)] text-[var(--muted)] hover:text-white"
+                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
+                  : "border border-[var(--card-border)] bg-[var(--card)] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
               }`}
             >
               {t}

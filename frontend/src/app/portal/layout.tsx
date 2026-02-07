@@ -16,71 +16,68 @@ export default function PortalLayout({
   return (
     <div className="min-h-screen">
       {/* Top navigation bar */}
-      <nav className="border-b border-[var(--card-border)] bg-[var(--card)]">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-          <Link href="/" className="text-lg font-bold">
-            W<span className="text-[var(--primary)]">In</span>TheChat
+      <nav className="glass sticky top-0 z-[var(--z-fixed)] border-b border-[var(--card-border)]">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+          {/* Logo */}
+          <Link href="/" className="text-lg font-bold tracking-tight transition-colors hover:opacity-80">
+            W<span className="gradient-text">In</span>TheChat
           </Link>
 
+          {/* Portal toggle */}
           <div className="flex gap-1 rounded-lg bg-[var(--background)] p-1">
             <Link
               href="/portal/user"
-              className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+              className={`rounded-md px-5 py-2 text-sm font-medium transition-all ${
                 isUser
-                  ? "bg-[var(--primary)] text-white"
-                  : "text-[var(--muted)] hover:text-white"
+                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
               }`}
             >
               User Portal
             </Link>
             <Link
               href="/portal/manager"
-              className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+              className={`rounded-md px-5 py-2 text-sm font-medium transition-all ${
                 isManager
-                  ? "bg-[var(--primary)] text-white"
-                  : "text-[var(--muted)] hover:text-white"
+                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
               }`}
             >
               Manager Portal
             </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          {/* Right: Sub-nav + Avatar */}
+          <div className="flex items-center gap-4">
             {isUser && (
-              <div className="flex gap-1 text-sm">
-                <Link
-                  href="/portal/user"
-                  className={`rounded-md px-3 py-1 transition ${
-                    pathname === "/portal/user"
-                      ? "bg-[var(--card-border)] text-white"
-                      : "text-[var(--muted)] hover:text-white"
-                  }`}
-                >
-                  Terminal
-                </Link>
-                <Link
-                  href="/portal/user/chat"
-                  className={`rounded-md px-3 py-1 transition ${
-                    pathname === "/portal/user/chat"
-                      ? "bg-[var(--card-border)] text-white"
-                      : "text-[var(--muted)] hover:text-white"
-                  }`}
-                >
-                  Coach
-                </Link>
-                <Link
-                  href="/portal/user/newsletter"
-                  className={`rounded-md px-3 py-1 transition ${
-                    pathname === "/portal/user/newsletter"
-                      ? "bg-[var(--card-border)] text-white"
-                      : "text-[var(--muted)] hover:text-white"
-                  }`}
-                >
-                  Newsletter
-                </Link>
+              <div className="flex gap-1 rounded-lg bg-[var(--background-secondary)] p-1">
+                {[
+                  { href: "/portal/user", label: "Terminal", exact: true },
+                  { href: "/portal/user/chat", label: "Coach" },
+                  { href: "/portal/user/newsletter", label: "Newsletter" },
+                ].map((item) => {
+                  const active = item.exact
+                    ? pathname === item.href
+                    : pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`rounded-md px-4 py-1.5 text-sm font-medium transition-all ${
+                        active
+                          ? "bg-[var(--background-tertiary)] text-white"
+                          : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
               </div>
             )}
-            <div className="h-8 w-8 rounded-full bg-[var(--primary)] flex items-center justify-center text-xs font-bold">
+
+            {/* Avatar */}
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-white shadow-[var(--shadow-primary)]">
               DT
             </div>
           </div>
@@ -88,7 +85,7 @@ export default function PortalLayout({
       </nav>
 
       {/* Page content */}
-      <main className="mx-auto max-w-7xl p-4">{children}</main>
+      <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>
     </div>
   );
 }

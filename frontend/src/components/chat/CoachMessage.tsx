@@ -10,21 +10,21 @@ export default function CoachMessage({ message }: Props) {
   const isUser = message.role === "user";
 
   return (
-    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+    <div className={`flex ${isUser ? "justify-end" : "justify-start"} animate-fade-in`}>
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+        className={`max-w-[80%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed ${
           isUser
-            ? "bg-[var(--primary)] text-white"
-            : "bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)]"
+            ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
+            : "border border-[var(--card-border)] bg-[var(--background-secondary)] text-[var(--foreground)]"
         }`}
       >
         {!isUser && (
-          <div className="mb-1 text-xs font-medium text-[var(--accent)]">AI Coach</div>
+          <div className="mb-1.5 text-xs font-bold text-[var(--primary)]">AI Coach</div>
         )}
         <div className="whitespace-pre-wrap">{message.content}</div>
         <div
-          className={`mt-1 text-right text-[10px] ${
-            isUser ? "text-white/60" : "text-[var(--muted)]"
+          className={`mt-2 text-right text-[10px] ${
+            isUser ? "text-white/50" : "text-[var(--text-muted)]"
           }`}
         >
           {new Date(message.timestamp).toLocaleTimeString([], {

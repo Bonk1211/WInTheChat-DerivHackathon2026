@@ -18,25 +18,27 @@ interface Props {
 }
 
 const strengthColors: Record<string, string> = {
-  Strong: "bg-green-500/20 text-green-400 border-green-500/30",
-  Moderate: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-  Weak: "bg-red-500/20 text-red-400 border-red-500/30",
+  Strong: "bg-[var(--success)]/15 text-[var(--success)] border-[var(--success)]/30",
+  Moderate: "bg-[var(--warning)]/15 text-[var(--warning)] border-[var(--warning)]/30",
+  Weak: "bg-[var(--danger)]/15 text-[var(--danger)] border-[var(--danger)]/30",
 };
 
 export default function NewsletterCard({ event }: Props) {
   const isNegative = event.change_pct < 0;
 
   return (
-    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-5 transition hover:border-[var(--primary)]/50">
+    <div className="hover-lift rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-s)] transition-all hover:border-[var(--primary)]/40">
       {/* Header */}
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-[var(--background)] px-2.5 py-1 text-sm font-bold">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-lg bg-[var(--background-tertiary)] px-3 py-1.5 text-sm font-bold text-[var(--foreground)]">
             {event.ticker}
           </span>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              isNegative ? "bg-red-500/20 text-red-400" : "bg-green-500/20 text-green-400"
+            className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+              isNegative
+                ? "bg-[var(--danger)]/15 text-[var(--danger)]"
+                : "bg-[var(--success)]/15 text-[var(--success)]"
             }`}
           >
             {isNegative ? "" : "+"}
@@ -44,7 +46,7 @@ export default function NewsletterCard({ event }: Props) {
           </span>
         </div>
         <span
-          className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+          className={`rounded-full border px-3 py-1 text-xs font-bold ${
             strengthColors[event.correlation_strength] || strengthColors.Weak
           }`}
         >
@@ -53,13 +55,15 @@ export default function NewsletterCard({ event }: Props) {
       </div>
 
       {/* Content */}
-      <h3 className="mb-2 text-sm font-semibold leading-tight">{event.headline}</h3>
-      <p className="text-sm leading-relaxed text-[var(--muted)]">{event.summary}</p>
+      <h3 className="mb-2 font-bold leading-tight text-[var(--foreground)]">{event.headline}</h3>
+      <p className="text-sm leading-relaxed text-[var(--text-muted)]">{event.summary}</p>
 
       {/* Footer */}
-      <div className="mt-3 flex items-center justify-between text-xs text-[var(--muted)]">
-        <span>Z-score: {event.zscore.toFixed(2)}</span>
-        <span>{new Date(event.timestamp).toLocaleDateString()}</span>
+      <div className="mt-4 flex items-center justify-between text-xs" style={{ fontFamily: "var(--font-secondary)" }}>
+        <span className="font-medium text-[var(--text-muted)]">
+          Z-score: <span className="text-[var(--text-secondary)]">{event.zscore.toFixed(2)}</span>
+        </span>
+        <span className="text-[var(--text-muted)]">{new Date(event.timestamp).toLocaleDateString()}</span>
       </div>
     </div>
   );

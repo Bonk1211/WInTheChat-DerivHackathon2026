@@ -55,25 +55,32 @@ export default function ChatWindow() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col rounded-xl border border-[var(--card-border)] bg-[var(--card)]">
+    <div className="flex h-[calc(100vh-8rem)] flex-col rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-[var(--shadow-m)]">
       {/* Header */}
-      <div className="border-b border-[var(--card-border)] px-5 py-3">
-        <h2 className="font-semibold">AI Trading Coach</h2>
-        <p className="text-xs text-[var(--muted)]">
-          Personalized behavioral coaching based on your trading history
-        </p>
+      <div className="border-b border-[var(--card-border)] px-6 py-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)]/15">
+            <span className="text-sm font-bold text-[var(--primary)]">AI</span>
+          </div>
+          <div>
+            <h2 className="font-bold">AI Trading Coach</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Personalized behavioral coaching based on your trading history
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {messages.map((msg, i) => (
           <CoachMessage key={i} message={msg} />
         ))}
         {loading && (
-          <div className="flex gap-2 px-4 py-3">
+          <div className="flex gap-1.5 px-4 py-3">
             <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)]" />
-            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.1s]" />
-            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.2s]" />
+            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.15s]" />
+            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.3s]" />
           </div>
         )}
         <div ref={messagesEndRef} />
@@ -81,19 +88,19 @@ export default function ChatWindow() {
 
       {/* Input */}
       <div className="border-t border-[var(--card-border)] p-4">
-        <div className="flex gap-2">
+        <div className="flex gap-3">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
             placeholder="Ask about your trading patterns..."
-            className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2.5 text-sm text-white placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none"
+            className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--primary)] focus:outline-none"
           />
           <button
             onClick={handleSend}
             disabled={loading || !input.trim()}
-            className="rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+            className="rounded-lg bg-[var(--primary)] px-6 py-3 text-sm font-medium text-white transition-all hover:bg-[var(--primary-hover)] hover:shadow-[var(--shadow-primary)] disabled:opacity-50 disabled:shadow-none"
           >
             Send
           </button>

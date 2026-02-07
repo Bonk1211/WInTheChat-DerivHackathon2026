@@ -36,39 +36,49 @@ export default function NewsletterPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-xl font-bold">Event-Driven Newsletter</h1>
-        {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-36 animate-pulse rounded-xl border border-[var(--card-border)] bg-[var(--card)]"
-          />
-        ))}
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Event-Driven Newsletter</h1>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Loading market events...
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="skeleton h-44 rounded-xl"
+            />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Event-Driven Newsletter</h1>
-          <p className="text-sm text-[var(--muted)]">
-            Correlated market events with AI-verified news impact
-          </p>
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold tracking-tight">Event-Driven Newsletter</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Correlated market events with AI-verified news impact
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {events.map((event: any) => (
           <NewsletterCard key={event.id} event={event} />
         ))}
       </div>
 
       {events.length === 0 && (
-        <div className="mt-8 text-center text-[var(--muted)]">
-          <p>No market events detected yet.</p>
-          <p className="text-sm">Run an analysis from the Manager Portal to generate events.</p>
+        <div className="mt-16 flex flex-col items-center gap-3 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--background-tertiary)]">
+            <span className="text-2xl text-[var(--text-muted)]">?</span>
+          </div>
+          <p className="text-lg font-medium text-[var(--text-secondary)]">No market events detected yet</p>
+          <p className="text-sm text-[var(--text-muted)]">
+            Run an analysis from the Manager Portal to generate events.
+          </p>
         </div>
       )}
     </div>

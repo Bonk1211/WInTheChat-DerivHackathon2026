@@ -6,25 +6,23 @@ interface Props {
 }
 
 const personas = [
-  { key: "buffett", label: "Buffett", desc: "Patient, value-driven", color: "border-emerald-500" },
-  { key: "trump", label: "Trump", desc: "Hyperbolic, bullish", color: "border-orange-500" },
-  { key: "burry", label: "Burry", desc: "Doom-laden, cryptic", color: "border-red-500" },
-  { key: "all", label: "All", desc: "Generate all styles", color: "border-[var(--primary)]" },
+  { key: "buffett", label: "Buffett", color: "bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/30" },
+  { key: "trump", label: "Trump", color: "bg-orange-500/10 text-orange-400 border-orange-500/30" },
+  { key: "burry", label: "Burry", color: "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30" },
+  { key: "all", label: "All", color: "bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/30" },
 ];
 
 export default function PersonaSelector({ value, onChange }: Props) {
   return (
-    <div className="flex gap-2">
+    <div className="flex items-center bg-[var(--background)] rounded-lg p-1 border border-[var(--card-border)]">
       {personas.map((p) => (
         <button
           key={p.key}
           onClick={() => onChange(p.key)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-            value === p.key
-              ? `${p.color} bg-[var(--card)]`
-              : "border-[var(--card-border)] text-[var(--muted)] hover:text-white"
-          }`}
-          title={p.desc}
+          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${value === p.key
+              ? `${p.color} border shadow-[var(--shadow-xs)]`
+              : "text-[var(--text-muted)] hover:bg-[var(--background-tertiary)] hover:text-[var(--foreground)]"
+            }`}
         >
           {p.label}
         </button>

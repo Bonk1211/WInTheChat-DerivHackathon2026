@@ -27,7 +27,7 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
         ticker: ticker.toUpperCase(),
         action,
         amount: parseFloat(amount),
-        entry_price: 0, // Will be filled by backend with current price
+        entry_price: 0,
       });
       setResult(res);
       setAmount("");
@@ -40,17 +40,17 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
   };
 
   return (
-    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-5">
-      <h2 className="mb-4 text-lg font-semibold">Trade Terminal</h2>
+    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-m)]">
+      <h2 className="mb-5 text-lg font-bold tracking-tight">Trade Terminal</h2>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {/* Ticker */}
         <div>
-          <label className="mb-1 block text-sm text-[var(--muted)]">Ticker</label>
+          <label className="mb-2 block text-sm font-medium text-[var(--text-secondary)]">Ticker</label>
           <select
             value={ticker}
             onChange={(e) => setTicker(e.target.value)}
-            className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-white"
+            className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-3 text-[var(--foreground)] transition-colors focus:border-[var(--primary)] focus:outline-none"
           >
             {["NVDA", "AAPL", "TSLA", "MSFT", "GOOGL", "AMZN", "META"].map((t) => (
               <option key={t} value={t}>{t}</option>
@@ -63,10 +63,10 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
           <button
             type="button"
             onClick={() => setAction("buy")}
-            className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
+            className={`flex-1 rounded-lg py-3 text-sm font-bold transition-all ${
               action === "buy"
-                ? "bg-[var(--success)] text-black"
-                : "border border-[var(--card-border)] text-[var(--muted)]"
+                ? "bg-[var(--success)] text-black shadow-[var(--shadow-success)]"
+                : "border border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--success)] hover:text-[var(--success)]"
             }`}
           >
             Buy
@@ -74,10 +74,10 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
           <button
             type="button"
             onClick={() => setAction("sell")}
-            className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
+            className={`flex-1 rounded-lg py-3 text-sm font-bold transition-all ${
               action === "sell"
                 ? "bg-[var(--danger)] text-white"
-                : "border border-[var(--card-border)] text-[var(--muted)]"
+                : "border border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
             }`}
           >
             Sell
@@ -86,7 +86,7 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
 
         {/* Amount */}
         <div>
-          <label className="mb-1 block text-sm text-[var(--muted)]">Amount ($)</label>
+          <label className="mb-2 block text-sm font-medium text-[var(--text-secondary)]">Amount ($)</label>
           <input
             type="number"
             value={amount}
@@ -94,7 +94,7 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
             placeholder="0.00"
             min="0"
             step="0.01"
-            className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-white placeholder:text-[var(--muted)]"
+            className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-3 text-[var(--foreground)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--primary)] focus:outline-none"
           />
         </div>
 
@@ -102,11 +102,11 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
         <button
           type="submit"
           disabled={loading || !amount}
-          className={`w-full rounded-lg py-2.5 font-medium transition ${
+          className={`w-full rounded-lg py-3 font-bold transition-all ${
             action === "buy"
-              ? "bg-[var(--success)] text-black hover:opacity-90"
+              ? "bg-[var(--success)] text-black shadow-[var(--shadow-success)] hover:opacity-90"
               : "bg-[var(--danger)] text-white hover:opacity-90"
-          } disabled:opacity-50`}
+          } disabled:opacity-50 disabled:shadow-none`}
         >
           {loading ? "Executing..." : `${action === "buy" ? "Buy" : "Sell"} ${ticker}`}
         </button>
@@ -114,13 +114,13 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
 
       {/* Result */}
       {result && (
-        <div className="mt-4 rounded-lg bg-[var(--background)] p-3 text-sm">
-          <p className="text-[var(--success)]">Trade executed</p>
-          <p className="text-[var(--muted)]">Balance: ${result.balance.toLocaleString()}</p>
+        <div className="mt-5 rounded-lg border border-[var(--success)]/30 bg-[var(--success)]/10 p-4 text-sm">
+          <p className="font-medium text-[var(--success)]">Trade executed</p>
+          <p className="mt-1 text-[var(--text-secondary)]">Balance: ${result.balance.toLocaleString()}</p>
         </div>
       )}
       {error && (
-        <div className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-[var(--danger)]">
+        <div className="mt-5 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
