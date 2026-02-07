@@ -54,6 +54,15 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
     const [isGeneratingImage, setIsGeneratingImage] = useState(false);
     const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
     const [localDrafts, setLocalDrafts] = useState<Draft[]>(drafts);
+    const [selectedStyle, setSelectedStyle] = useState("Modern Flat Vector");
+    const [repromptMode, setRepromptMode] = useState<"caption" | "poster">("caption");
+
+    const STYLES = [
+        "Modern Flat Vector",
+        "3D Isometric Glass",
+        "Editorial Collage",
+        "Abstract Data Flow"
+    ];
 
     // Sync local drafts whenever the drafts prop changes
     useEffect(() => {
@@ -87,11 +96,36 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
         if (!currentDraft || !repromptText.trim()) return;
         setActionLoading(true);
         try {
-            await mockUpdateDraft(currentDraft.id, { reprompt: repromptText });
-            setRepromptText("");
-            onUpdated?.();
+            if (repromptMode === "caption") {
+                await mockUpdateDraft(currentDraft.id, { reprompt: repromptText });
+                setRepromptText("");
+                // Mock update local content for demo feel
+                setLocalDrafts(prev => prev.map(d => d.id === currentDraft.id ? { ...d, content: "Updated content based on: " + repromptText } : d));
+                onUpdated?.();
+            } else {
+                // Poster Mode - Generate Image with Custom Prompt
+                setIsGeneratingImage(true);
+                const response = await generateImage({
+                    ticker: currentDraft.ticker,
+                    content: currentDraft.content,
+                    platform: currentDraft.platform,
+                    style: selectedStyle,
+                    manual_prompt: repromptText
+                });
+
+                setLocalDrafts(prev =>
+                    prev.map(d =>
+                        d.id === currentDraft.id
+                            ? { ...d, imageUrl: response.image_url }
+                            : d
+                    )
+                );
+                setRepromptText("");
+                setIsGeneratingImage(false);
+            }
         } catch {
-            // silently fail
+            setIsGeneratingImage(false);
+            // silently fail or show error
         } finally {
             setActionLoading(false);
         }
@@ -105,6 +139,7 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                 ticker: currentDraft.ticker,
                 content: currentDraft.content,
                 platform: currentDraft.platform,
+                style: selectedStyle,
             });
 
             setLocalDrafts(prev =>
@@ -139,8 +174,8 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                     <button
                         onClick={() => setViewMode("preview")}
                         className={`px-3 py-1 rounded text-xs font-medium transition-colors ${viewMode === "preview"
-                                ? "bg-[var(--card)] shadow-[var(--shadow-xs)] text-[var(--foreground)]"
-                                : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                            ? "bg-[var(--card)] shadow-[var(--shadow-xs)] text-[var(--foreground)]"
+                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                             }`}
                     >
                         Preview
@@ -148,8 +183,8 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                     <button
                         onClick={() => setViewMode("source")}
                         className={`px-3 py-1 rounded text-xs font-medium transition-colors ${viewMode === "source"
-                                ? "bg-[var(--card)] shadow-[var(--shadow-xs)] text-[var(--foreground)]"
-                                : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                            ? "bg-[var(--card)] shadow-[var(--shadow-xs)] text-[var(--foreground)]"
+                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                             }`}
                     >
                         Source Data
@@ -181,8 +216,8 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                     <button
                                         onClick={() => setPlatformFilter("x")}
                                         className={`text-xs font-medium px-3 py-1 rounded-full transition-colors ${platformFilter === "x"
-                                                ? "bg-[var(--info)]/10 text-[var(--info)] border border-[var(--info)]/20"
-                                                : "text-[var(--text-muted)] hover:bg-[var(--background-tertiary)]"
+                                            ? "bg-[var(--info)]/10 text-[var(--info)] border border-[var(--info)]/20"
+                                            : "text-[var(--text-muted)] hover:bg-[var(--background-tertiary)]"
                                             }`}
                                     >
                                         Twitter / X
@@ -190,8 +225,8 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                     <button
                                         onClick={() => setPlatformFilter("linkedin")}
                                         className={`text-xs font-medium px-3 py-1 rounded-full transition-colors ${platformFilter === "linkedin"
-                                                ? "bg-[var(--info)]/10 text-[var(--info)] border border-[var(--info)]/20"
-                                                : "text-[var(--text-muted)] hover:bg-[var(--background-tertiary)]"
+                                            ? "bg-[var(--info)]/10 text-[var(--info)] border border-[var(--info)]/20"
+                                            : "text-[var(--text-muted)] hover:bg-[var(--background-tertiary)]"
                                             }`}
                                     >
                                         LinkedIn
@@ -199,28 +234,71 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                 </div>
                             </div>
 
-                            {/* Action Bar for Image Generation */}
-                            <div className="flex justify-end mb-2">
-                                <button
-                                    onClick={handleGenerateImage}
-                                    disabled={isGeneratingImage || !!currentDraft.imageUrl}
-                                    className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--background-tertiary)] hover:bg-[var(--card-border)] transition-colors text-[var(--foreground)] disabled:opacity-50"
-                                >
-                                    {isGeneratingImage ? (
-                                        <>
-                                            <span className="animate-spin">🍌</span> Generating...
-                                        </>
-                                    ) : currentDraft.imageUrl ? (
-                                        <>
-                                            <span>🖼️</span> Image Generated
-                                        </>
-                                    ) : (
-                                        <>
-                                            <span>✨</span> Generate Nano Banana Image
-                                        </>
-                                    )}
-                                </button>
-                            </div>
+                            {/* Style Selector - Only Visible in Poster Mode */}
+                            {repromptMode === "poster" && (
+                                <div className="mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                                    <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2 block">
+                                        Visual Style
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {STYLES.map((style) => (
+                                            <button
+                                                key={style}
+                                                onClick={() => setSelectedStyle(style)}
+                                                className={`text-xs px-3 py-2 rounded-lg border transition-all text-left ${selectedStyle === style
+                                                        ? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)] font-medium"
+                                                        : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)]"
+                                                    }`}
+                                            >
+                                                {style}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Action Bar for Image Generation - Conditional */}
+                            {repromptMode === "poster" && !currentDraft.imageUrl && (
+                                <div className="flex justify-end mb-2">
+                                    <button
+                                        onClick={handleGenerateImage}
+                                        disabled={isGeneratingImage || !!currentDraft.imageUrl}
+                                        className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--background-tertiary)] hover:bg-[var(--card-border)] transition-colors text-[var(--foreground)] disabled:opacity-50"
+                                    >
+                                        {isGeneratingImage ? (
+                                            <>
+                                                <span className="animate-spin">🍌</span> Generating...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span>✨</span> Generate Nano Banana Image
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Simple Reset Button if image exists in Poster Mode */}
+                            {repromptMode === "poster" && currentDraft.imageUrl && (
+                                <div className="flex justify-end mb-2">
+                                    <button
+                                        onClick={handleGenerateImage}
+                                        disabled={isGeneratingImage}
+                                        className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--background-tertiary)] hover:bg-[var(--card-border)] transition-colors text-[var(--foreground)] disabled:opacity-50"
+                                    >
+                                        {isGeneratingImage ? (
+                                            <>
+                                                <span className="animate-spin">🍌</span> Regenerating...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span>🔄</span> Regenerate
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
+
 
                             {/* Twitter Preview with Image Prop */}
                             <TwitterDraftPreview
@@ -249,6 +327,31 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
             {currentDraft && (
                 <div className="p-4 border-t border-[var(--card-border)] bg-[var(--background-secondary)]">
                     <div className="max-w-4xl mx-auto space-y-4">
+
+                        {/* Reprompt Mode Toggle */}
+                        <div className="flex justify-center mb-2">
+                            <div className="bg-[var(--background)] p-1 rounded-lg border border-[var(--card-border)] flex gap-1">
+                                <button
+                                    onClick={() => setRepromptMode("caption")}
+                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${repromptMode === "caption"
+                                            ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
+                                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                                        }`}
+                                >
+                                    📝 Caption
+                                </button>
+                                <button
+                                    onClick={() => setRepromptMode("poster")}
+                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${repromptMode === "poster"
+                                            ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
+                                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                                        }`}
+                                >
+                                    🖼️ Poster
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Reprompt Input */}
                         <div className="relative">
                             <input
@@ -257,11 +360,13 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                 onChange={(e) => setRepromptText(e.target.value)}
                                 onKeyDown={(e) => e.key === "Enter" && handleReprompt()}
                                 className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 pl-4 pr-12 text-sm text-[var(--foreground)] focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none shadow-[var(--shadow-xs)]"
-                                placeholder="Add customization prompt (e.g., 'Make it more professional', 'Add emojis')"
+                                placeholder={repromptMode === "caption"
+                                    ? "Edit caption (e.g., 'Make it punchier', 'Add hashtags')"
+                                    : "Describe image to generate (e.g., 'Cyberpunk city with bull statue')"}
                             />
                             <button
                                 onClick={handleReprompt}
-                                disabled={actionLoading || !repromptText.trim()}
+                                disabled={actionLoading || isGeneratingImage || !repromptText.trim()}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors disabled:opacity-50"
                             >
                                 ➤
@@ -272,10 +377,10 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                         <div className="flex items-center justify-end gap-3">
                             <button
                                 onClick={handleReprompt}
-                                disabled={actionLoading}
+                                disabled={actionLoading || isGeneratingImage}
                                 className="px-4 py-2 rounded-lg border border-[var(--card-border)] text-[var(--foreground)] bg-[var(--background)] hover:bg-[var(--background-tertiary)] text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
                             >
-                                🔄 Reprompt
+                                🔄 {repromptMode === "caption" ? "Reprompt" : "Generate"}
                             </button>
                             <button
                                 onClick={() => handleAction("declined")}

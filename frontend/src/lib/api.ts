@@ -74,7 +74,7 @@ export function sendTestChat(messages: { role: string; content: string }[], user
   });
 }
 // Image Generation
-export function generateImage(data: { ticker: string; content: string; platform?: string }) {
+export function generateImage(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }) {
   return request<{ image_url: string }>("/api/generate-image", {
     method: "POST",
     body: JSON.stringify(data),

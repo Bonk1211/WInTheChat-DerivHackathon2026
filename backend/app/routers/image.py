@@ -10,6 +10,8 @@ class ImageRequest(BaseModel):
     ticker: str
     content: str
     platform: str = "x"
+    style: str = "Modern Flat Vector"
+    manual_prompt: str | None = None
 
 
 class ImageResponse(BaseModel):
@@ -23,6 +25,8 @@ async def generate_image_endpoint(req: ImageRequest):
             ticker=req.ticker,
             content=req.content,
             platform=req.platform,
+            style=req.style,
+            manual_prompt=req.manual_prompt,
         )
         return ImageResponse(image_url=image_url)
     except RuntimeError as e:
