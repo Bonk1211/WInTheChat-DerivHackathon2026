@@ -8,6 +8,7 @@ import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
 import { generateCaption, generateImage, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
+import { getActiveUserName } from "@/lib/user";
 
 interface Draft {
   id: string;
@@ -20,6 +21,103 @@ interface Draft {
   correlation_score?: number;
   imageUrl?: string;
 }
+
+// ── DEMO HACK: Hardcoded newsletter events for hackathon demo ──────────────
+// Same data as DEMO_NEWSLETTER in backend/app/routers/users.py
+// TODO: remove this and restore real DB connections after demo
+const DEMO_NEWSLETTER_EVENTS = [
+  {
+    id: "evt-001",
+    ticker: "NVDA",
+    headline: "DeepSeek Disruption Triggers NVIDIA Flash Crash",
+    summary:
+      "NVIDIA dropped 18.4% as Chinese AI startup DeepSeek demonstrated competitive AI training at a fraction of the cost, challenging the GPU demand narrative that has driven NVIDIA's valuation to record highs. The sell-off was broad-based across semiconductor stocks, but NVIDIA bore the brunt as the market reassessed the premium placed on GPU monopoly for AI training workloads. Analysts from Goldman Sachs and Morgan Stanley noted this represents the first credible challenge to NVIDIA's AI dominance, with DeepSeek's R1 model achieving GPT-4 level performance using significantly fewer H100 chips.",
+    correlation_score: 0.87,
+    change_pct: -18.42,
+    timeframe: "3h",
+    event_type: "price_drop",
+    timestamp: "2026-02-08T01:00:00Z",
+    sentiment: "negative",
+  },
+  {
+    id: "evt-002",
+    ticker: "AAPL",
+    headline: "Apple Beats Q1 Expectations on iPhone 16 Strength",
+    summary:
+      "Apple reported record $124B quarterly revenue, exceeding analyst estimates by 5%, driven primarily by iPhone 16 sales that reached 82 million units—up 8% year-over-year despite a saturated smartphone market. The Services segment hit an all-time high of $23.1B, growing 15% and now representing nearly 20% of total revenue, validating Apple's strategic pivot toward recurring revenue streams.",
+    correlation_score: 0.72,
+    change_pct: 1.47,
+    timeframe: "1d",
+    event_type: "earnings_beat",
+    timestamp: "2026-02-08T01:00:00Z",
+    sentiment: "positive",
+  },
+  {
+    id: "evt-003",
+    ticker: "TSLA",
+    headline: "Tesla Deliveries Miss Estimates Amid Competition Concerns",
+    summary:
+      "Tesla delivered 495K vehicles in Q4, falling short of the 510K analyst consensus and marking the first time Chinese EV maker BYD has overtaken Tesla in quarterly global EV sales with 526K deliveries. Analysts from J.P. Morgan downgraded Tesla to 'neutral', citing margin pressure from the ongoing price war.",
+    correlation_score: 0.65,
+    change_pct: -7.3,
+    timeframe: "2h",
+    event_type: "price_drop",
+    timestamp: "2026-02-08T01:00:00Z",
+    sentiment: "negative",
+  },
+];
+
+/** Format a newsletter event into social-media-style draft content (price action + market cause only). */
+function formatDraftContent(evt: (typeof DEMO_NEWSLETTER_EVENTS)[number]): string {
+  const arrow = evt.change_pct >= 0 ? "📈" : "📉";
+  const sign = evt.change_pct >= 0 ? "+" : "";
+  const sentimentEmoji = evt.change_pct >= 0 ? "🟢" : "🔴";
+  const tagMap: Record<string, string[]> = {
+    NVDA: ["NVDA", "AI", "Semiconductors"],
+    AAPL: ["AAPL", "Earnings", "iPhone"],
+    TSLA: ["TSLA", "EV", "Tesla"],
+  };
+  const tags = (tagMap[evt.ticker] || [evt.ticker]).map((t) => `#${t}`).join(" ");
+
+  return [
+    `${arrow} $${evt.ticker} ${sign}${evt.change_pct}% in ${evt.timeframe} ${sentimentEmoji}`,
+    "",
+    `🗞️ ${evt.headline}`,
+    "",
+    `💡 ${evt.summary}`,
+    "",
+    `🔗 ${tags}`,
+  ].join("\n");
+}
+
+/** Map newsletter events to the shape EventFeed expects for pastEvents. */
+const DEMO_PAST_EVENTS = DEMO_NEWSLETTER_EVENTS.map((evt) => ({
+  id: evt.id,
+  ticker: evt.ticker,
+  event_type: evt.event_type,
+  change_pct: evt.change_pct,
+  timeframe: evt.timeframe,
+  status: "completed",
+  created_at: evt.timestamp,
+}));
+
+/** Pre-built drafts keyed by event id. */
+const DEMO_DRAFTS_BY_EVENT: Record<string, Draft> = Object.fromEntries(
+  DEMO_NEWSLETTER_EVENTS.map((evt) => [
+    evt.id,
+    {
+      id: `demo-draft-${evt.id}`,
+      ticker: evt.ticker,
+      platform: "x",
+      persona: "buffett",
+      content: formatDraftContent(evt),
+      status: "pending",
+      event_summary: evt.headline,
+      correlation_score: evt.correlation_score,
+    },
+  ])
+);
+// ── END DEMO HACK ──────────────────────────────────────────────────────────
 
 /** Extract clean post text from raw content that may be JSON or markdown-wrapped. */
 function parseContentText(raw: unknown): string {
@@ -48,7 +146,8 @@ function parseContentText(raw: unknown): string {
 
 export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
-  const [persona, setPersona] = useState("buffett");
+  const [persona, setPersona] = useState("neutral");
+  const userName = getActiveUserName() || "WInTheChat";
 
   // Draft state — starts empty, populated by real events
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -71,16 +170,22 @@ export default function ManagerPortal() {
   const { runAnalysis, runEventTrigger, loading: analysisLoading, error: analysisError } = useAnalysis();
 
   // Fetch past events on mount
-  const fetchEvents = useCallback(async () => {
-    setEventsLoading(true);
-    try {
-      const { events: fetchedEvents } = await getEvents({ limit: 20 });
-      setPastEvents(fetchedEvents);
-    } catch {
-      // Silently fail — empty feed is fine
-    } finally {
-      setEventsLoading(false);
-    }
+  // ── DEMO HACK: use hardcoded newsletter events instead of DB ──
+  // TODO: restore after demo
+  // const fetchEvents = useCallback(async () => {
+  //   setEventsLoading(true);
+  //   try {
+  //     const { events: fetchedEvents } = await getEvents({ limit: 20 });
+  //     setPastEvents(fetchedEvents);
+  //   } catch {
+  //     // Silently fail — empty feed is fine
+  //   } finally {
+  //     setEventsLoading(false);
+  //   }
+  // }, []);
+  const fetchEvents = useCallback(() => {
+    setPastEvents(DEMO_PAST_EVENTS);
+    setEventsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -88,28 +193,38 @@ export default function ManagerPortal() {
   }, [fetchEvents]);
 
   // When an event is selected, load its drafts
-  const handleEventSelect = useCallback(async (eventId: string) => {
+  // ── DEMO HACK: use hardcoded drafts instead of API ──
+  // TODO: restore after demo
+  // const handleEventSelect = useCallback(async (eventId: string) => {
+  //   setSelectedEventId(eventId);
+  //   try {
+  //     const detail = await getEventDetail(eventId);
+  //     if (detail.content_drafts?.length > 0) {
+  //       const loaded = detail.content_drafts.map((d: any, idx: number) => {
+  //         return {
+  //           id: d.id || `event-draft-${idx}`,
+  //           ticker: d.ticker || (detail.event as any)?.ticker || '',
+  //           platform: d.platform || 'x',
+  //           persona: d.persona || 'buffett',
+  //           content: parseContentText(d.content),
+  //           status: d.status || 'pending',
+  //           event_summary: d.event_summary || '',
+  //           correlation_score: d.correlation_score || 0,
+  //         };
+  //       });
+  //       setDrafts(loaded);
+  //       setCompletedIds(new Set());
+  //     }
+  //   } catch {
+  //     // Event detail fetch failed
+  //   }
+  // }, []);
+  const handleEventSelect = useCallback((eventId: string) => {
     setSelectedEventId(eventId);
-    try {
-      const detail = await getEventDetail(eventId);
-      if (detail.content_drafts?.length > 0) {
-        const loaded = detail.content_drafts.map((d: any, idx: number) => {
-          return {
-            id: d.id || `event-draft-${idx}`,
-            ticker: d.ticker || (detail.event as any)?.ticker || '',
-            platform: d.platform || 'x',
-            persona: d.persona || 'buffett',
-            content: parseContentText(d.content),
-            status: d.status || 'pending',
-            event_summary: d.event_summary || '',
-            correlation_score: d.correlation_score || 0,
-          };
-        });
-        setDrafts(loaded);
-        setCompletedIds(new Set());
-      }
-    } catch {
-      // Event detail fetch failed
+    const demoDraft = DEMO_DRAFTS_BY_EVENT[eventId];
+    if (demoDraft) {
+      setDrafts([demoDraft]);
+      setCompletedIds(new Set());
     }
   }, []);
 
@@ -161,9 +276,21 @@ export default function ManagerPortal() {
     setActionLoading(true);
     try {
       if (repromptMode === "caption") {
-        const response = await updateContentDraft(currentDraft.id, { reprompt: repromptText, persona });
-        const rawContent = (response as any).draft?.content;
-        const newContent = rawContent ? parseContentText(rawContent) : currentDraft.content;
+        // ── DEMO HACK: use generateCaption instead of updateContentDraft ──
+        // updateContentDraft requires a real Supabase draft ID which demo mocks don't have
+        // TODO: restore after demo
+        // const response = await updateContentDraft(currentDraft.id, { reprompt: repromptText, persona });
+        // const rawContent = (response as any).draft?.content;
+        // const newContent = rawContent ? parseContentText(rawContent) : currentDraft.content;
+        const rewritePrompt = `Rewrite the following social media post about ${currentDraft.ticker}.\n\nOriginal post:\n${currentDraft.content}\n\nInstructions: ${repromptText}\n\nOutput ONLY the final post text.`;
+        const response = await generateCaption({
+          prompt: rewritePrompt,
+          persona,
+          platform: currentDraft.platform,
+          ticker: currentDraft.ticker,
+        });
+        const newContent = response.content || currentDraft.content;
+        // ── END DEMO HACK ──
         setDrafts(prev => prev.map(d =>
           d.id === currentDraft.id
             ? { ...d, content: newContent }
@@ -299,9 +426,20 @@ export default function ManagerPortal() {
           </div>
         </div>
 
-        {/* Right: Actions */}
+        {/* Right: Post Actions */}
         <div className="flex items-center gap-3">
-          {/* Action buttons removed as requested */}
+          <button className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--background-secondary)] text-sm font-medium text-[var(--foreground)] transition-colors">
+            Post
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+          </button>
+          <button className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--background-secondary)] text-sm font-medium text-[var(--foreground)] transition-colors">
+            Post
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+              <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -353,6 +491,8 @@ export default function ManagerPortal() {
             draft={currentDraft}
             hashtags={[]}
             loading={false}
+            userName={userName}
+            userHandle={`@${userName.toLowerCase().replace(/\s+/g, "")}`}
           />
         </div>
       </div>

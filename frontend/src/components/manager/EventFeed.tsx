@@ -41,7 +41,6 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
       {/* Header */}
       <div className="p-4 border-b border-[var(--card-border)] flex justify-between items-center bg-[var(--background-secondary)]">
         <h2 className="font-medium text-[var(--foreground)] flex items-center gap-2">
-          <span className="text-[var(--primary)]">⚡</span>
           Event Feed
         </h2>
         <span className="text-xs text-[var(--text-muted)] bg-[var(--background-tertiary)] px-2 py-1 rounded">
@@ -148,9 +147,6 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                     >
                       {isPositive ? "+" : ""}{changePct.toFixed(1)}%
                     </span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${statusBadge(event.status)}`}>
-                      {event.status?.toUpperCase()}
-                    </span>
                   </div>
                   <span className="text-xs text-[var(--text-muted)]">
                     {event.created_at ? formatTimeAgo(event.created_at) : ""}
@@ -159,13 +155,6 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                 <p className="text-sm text-[var(--text-secondary)] font-medium mb-1">
                   {eventTypeLabel[event.event_type] || event.event_type} — {event.timeframe}
                 </p>
-                {event.status === "completed" && (
-                  <div className="mt-2 flex items-center gap-2">
-                    <span className="text-xs text-[var(--text-muted)] bg-[var(--background-tertiary)] px-2 py-0.5 rounded">
-                      Click to view drafts
-                    </span>
-                  </div>
-                )}
               </div>
             );
           })

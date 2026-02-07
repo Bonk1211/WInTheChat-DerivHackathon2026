@@ -24,27 +24,12 @@ export default function PortalLayout({
     }
   }, [router]);
 
-  const isUser = pathname.startsWith("/portal/user");
-
-  // Show spinner while checking auth
-  if (authed === null) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
-      </div>
-    );
-  }
-
-  const portalItems = [
-    { label: "User Portal", href: "/portal/user" },
-    { label: "Manager Portal", href: "/portal/manager" },
-  ];
-
-  const userSubNavItems = [
-    { label: "Terminal", href: "/portal/user", exact: true },
+  const navItems = [
+    { label: "Trade", href: "/portal/user", exact: true },
     { label: "Coach", href: "/portal/user/chat" },
     { label: "Newsletter", href: "/portal/user/newsletter" },
     { label: "Profile", href: "/portal/user/profile" },
+    { label: "Social Content", href: "/portal/manager" },
   ];
 
   return (
@@ -57,28 +42,16 @@ export default function PortalLayout({
             W<span className="gradient-text">In</span>TheChat
           </Link>
 
-          {/* Portal toggle - PillNav */}
-          <PillNav
-            items={portalItems}
-            baseColor="#FF444F"
-            pillColor="#1A1A1A"
-            hoveredPillTextColor="#FFFFFF"
-            pillTextColor="#FFFFFF"
-            initialLoadAnimation={false}
-          />
-
-          {/* Right: Sub-nav + Avatar */}
+          {/* Right: Nav + Avatar */}
           <div className="flex items-center gap-4">
-            {isUser && (
-              <PillNav
-                items={userSubNavItems}
-                baseColor="#1A1A1A"
-                pillColor="#242424"
-                hoveredPillTextColor="#FFFFFF"
-                pillTextColor="#AAAAAA"
-                initialLoadAnimation={false}
-              />
-            )}
+            <PillNav
+              items={navItems}
+              baseColor="#1A1A1A"
+              pillColor="#242424"
+              hoveredPillTextColor="#FFFFFF"
+              pillTextColor="#AAAAAA"
+              initialLoadAnimation={false}
+            />
 
             {/* User switcher */}
             <UserSwitcher />
