@@ -57,7 +57,15 @@ Cite data from every tool you call. Be concise and precise with numbers.
 - "Get me news about X" → get_news_sentiment + search_mediastack_news
 - "Analyze X" → get_price_data + get_news_sentiment + search_mediastack_news + verify_correlation
 
-IMPORTANT: Always provide all required arguments. Never call a tool with empty arguments."""
+IMPORTANT: Always provide all required arguments. Never call a tool with empty arguments.
+
+## Output Formatting:
+- **Structure**: Use `##` and `###` headers to organize your analysis sections.
+- **Data**: Use bullet points for lists and MUST use markdown tables for periodic price comparisons or complex data.
+- **Tickers/Tools**: Wrap tickers and tool names in backticks, e.g., `AAPL` or `get_crypto_candles`.
+- **Verdict**: Always end with a clearly labeled "### Summary" or "### Recommendation" section.
+- **Aesthetics**: Use bold text for emphasis but keep the tone professional and analytical.
+"""
 
 
 class ChatRequest(BaseModel):
