@@ -1,16 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import EventFeed from "@/components/manager/EventFeed";
-import ContentDraftsPanel from "@/components/manager/ContentDraftsPanel";
+import GenerationSettings from "@/components/manager/GenerationSettings";
+import LivePreview from "@/components/manager/LivePreview";
 import PersonaSelector from "@/components/manager/PersonaSelector";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
-import { getEvents, getContentDrafts } from "@/lib/api";
-import { getActiveUserId } from "@/lib/user";
+import { generateImage } from "@/lib/api";
+
+// Draft interface
+interface Draft {
+  id: string;
+  ticker: string;
+  platform: string;
+  persona: string;
+  content: string;
+  status: string;
+  event_summary?: string;
+  correlation_score?: number;
+  imageUrl?: string;
+}
 
 // Hardcoded draft matching the design screenshot
-const HARDCODED_DRAFT = {
+const HARDCODED_DRAFT: Draft = {
   id: "demo-draft-1",
   ticker: "NVDA",
   platform: "x",
@@ -24,73 +37,138 @@ Is this the top or just the beginning? Let us know below! 👇
   correlation_score: 0.95,
 };
 
-const EVENT_TYPE_OPTIONS = [
-  { value: "price_drop", label: "Price Drop" },
-  { value: "price_spike", label: "Price Spike" },
-  { value: "volume_surge", label: "Volume Surge" },
-];
-
-const TIMEFRAME_OPTIONS = ["2h", "4h", "1d", "1w"];
+// Mock API function for demo
+const mockUpdateDraft = async (id: string, updates: any) => {
+  await new Promise(resolve => setTimeout(resolve, 600));
+  return true;
+};
 
 export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
   const [persona, setPersona] = useState("buffett");
-  const [eventType, setEventType] = useState("price_drop");
-  const [changePct, setChangePct] = useState("-12.5");
-  const [timeframe, setTimeframe] = useState("2h");
-  const [drafts, setDrafts] = useState<any[]>([]);
-  const [pastEvents, setPastEvents] = useState<Array<Record<string, any>>>([]);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [loadingDrafts, setLoadingDrafts] = useState(false);
 
-  const { connected, events: wsEvents } = useWebSocket();
-  const { runEventTrigger, loading: analysisLoading, error: analysisError } = useAnalysis();
+  // Draft state
+  const [drafts, setDrafts] = useState<Draft[]>([HARDCODED_DRAFT]);
+  const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
 
-  // Load past events and drafts on mount
-  useEffect(() => {
-    loadData();
-  }, []);
+  // Generation settings state
+  const [repromptMode, setRepromptMode] = useState<"caption" | "poster">("poster");
+  const [selectedStyle, setSelectedStyle] = useState("Modern Flat Vector");
+  const [repromptText, setRepromptText] = useState("");
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
-  const loadData = async () => {
-    try {
-      const { events } = await getEvents({ limit: 20 });
-      setPastEvents(events);
+  // Use connected state for the status indicator
+  const { events, connected } = useWebSocket();
+  const { runAnalysis, runEventTrigger, loading: analysisLoading, error: analysisError } = useAnalysis();
 
-      // Load all pending drafts
-      const { drafts: allDrafts } = await getContentDrafts("pending");
-      setDrafts(allDrafts);
-    } catch (err) {
-      console.error("Failed to load data:", err);
-    }
-  };
-
-  // Refresh when analysis completes
-  useEffect(() => {
-    const completeEvents = wsEvents.filter((e) => e.event_type === "analysis_complete");
-    if (completeEvents.length > 0) {
-      loadData();
-    }
-  }, [wsEvents]);
+  // Get pending drafts and current draft
+  const pendingDrafts = drafts.filter((d) => d.status === "pending" && !completedIds.has(d.id));
+  const currentDraft = pendingDrafts[0] || null;
 
   const handleRunAnalysis = async () => {
     try {
-      await runEventTrigger(
-        {
-          ticker,
-          event_type: eventType,
-          change_pct: parseFloat(changePct) || -10,
-          timeframe,
-        },
-        getActiveUserId(),
-        persona
-      );
+      await runEventTrigger({
+        ticker: "AAPL",
+        event_type: "price_spike",
+        change_pct: 12.3,
+        timeframe: "2h"
+      }, "demo-user", "buffett");
     } catch {
       // Error handled by hook
     }
   };
 
+  const handleReprompt = async () => {
+    if (!currentDraft || !repromptText.trim()) return;
+    setActionLoading(true);
+    try {
+      if (repromptMode === "caption") {
+        await mockUpdateDraft(currentDraft.id, { reprompt: repromptText });
+        setDrafts(prev => prev.map(d =>
+          d.id === currentDraft.id
+            ? { ...d, content: "Updated content based on: " + repromptText }
+            : d
+        ));
+        setRepromptText("");
+      } else {
+        setIsGeneratingImage(true);
+        const response = await generateImage({
+          ticker: currentDraft.ticker,
+          content: currentDraft.content,
+          platform: currentDraft.platform,
+          style: selectedStyle,
+          manual_prompt: repromptText
+        });
+        setDrafts(prev =>
+          prev.map(d =>
+            d.id === currentDraft.id
+              ? { ...d, imageUrl: response.image_url }
+              : d
+          )
+        );
+        setRepromptText("");
+        setIsGeneratingImage(false);
+      }
+    } catch {
+      setIsGeneratingImage(false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleGenerateImage = async () => {
+    if (!currentDraft) return;
+    setIsGeneratingImage(true);
+    try {
+      const response = await generateImage({
+        ticker: currentDraft.ticker,
+        content: currentDraft.content,
+        platform: currentDraft.platform,
+        style: selectedStyle,
+      });
+      setDrafts(prev =>
+        prev.map(d =>
+          d.id === currentDraft.id
+            ? { ...d, imageUrl: response.image_url }
+            : d
+        )
+      );
+    } catch (error) {
+      console.error("Image generation failed", error);
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    if (!currentDraft) return;
+    setActionLoading(true);
+    try {
+      await mockUpdateDraft(currentDraft.id, { status: "approved" });
+      setCompletedIds(prev => new Set(prev).add(currentDraft.id));
+    } catch {
+      // silently fail
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDecline = async () => {
+    if (!currentDraft) return;
+    setActionLoading(true);
+    try {
+      await mockUpdateDraft(currentDraft.id, { status: "declined" });
+      setCompletedIds(prev => new Set(prev).add(currentDraft.id));
+    } catch {
+      // silently fail
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   return (
-    <div className="space-y-6 h-[calc(100vh-8rem)]">
+    <div className="space-y-4 h-[calc(100vh-8rem)]">
       {/* Top controls */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 shadow-[var(--shadow-s)]">
         <div className="flex items-center gap-3">
@@ -104,87 +182,21 @@ export default function ManagerPortal() {
               {connected ? "Live" : "Disconnected"}
             </span>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Ticker selector */}
-          <div className="relative">
-            <select
-              value={ticker}
-              onChange={(e) => setTicker(e.target.value)}
-              className="appearance-none bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] pl-3 pr-10 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none cursor-pointer hover:border-[var(--text-muted)] transition-colors w-28"
-            >
-              {["NVDA", "AAPL", "TSLA", "MSFT", "GOOGL", "AMZN", "META", "BTC"].map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-sm">
-              ▼
-            </span>
-          </div>
-
-          {/* Event Type selector */}
-          <div className="relative">
-            <select
-              value={eventType}
-              onChange={(e) => setEventType(e.target.value)}
-              className="appearance-none bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] pl-3 pr-10 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none cursor-pointer hover:border-[var(--text-muted)] transition-colors w-32"
-            >
-              {EVENT_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-sm">
-              ▼
-            </span>
-          </div>
-
-          {/* Change % input */}
-          <input
-            type="number"
-            value={changePct}
-            onChange={(e) => setChangePct(e.target.value)}
-            placeholder="Change %"
-            step="0.1"
-            className="bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-          />
-
-          {/* Timeframe selector */}
-          <div className="relative">
-            <select
-              value={timeframe}
-              onChange={(e) => setTimeframe(e.target.value)}
-              className="appearance-none bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] pl-3 pr-10 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none cursor-pointer hover:border-[var(--text-muted)] transition-colors w-20"
-            >
-              {TIMEFRAME_OPTIONS.map((tf) => (
-                <option key={tf} value={tf}>
-                  {tf}
-                </option>
-              ))}
-            </select>
-            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-sm">
-              ▼
-            </span>
-          </div>
-
-          {/* Persona selector */}
-          <PersonaSelector value={persona} onChange={setPersona} />
-
-          {/* Divider */}
-          <div className="w-px h-6 bg-[var(--card-border)] mx-1" />
-
-          {/* Run button */}
           <button
             onClick={handleRunAnalysis}
             disabled={analysisLoading}
-            className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-5 py-2 rounded-lg text-sm font-medium shadow-[var(--shadow-primary)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:shadow-none"
+            className="ml-2 px-3 py-1.5 text-xs font-medium bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] transition-colors disabled:opacity-50 flex items-center gap-2"
           >
-            <span>⚡</span>
-            {analysisLoading ? "Triggering..." : "Trigger Event"}
+            {analysisLoading ? (
+              <>
+                <span className="animate-spin">⟳</span> Fetching...
+              </>
+            ) : (
+              <>
+                <span>⚡</span> Fetch Event
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -195,37 +207,37 @@ export default function ManagerPortal() {
         </div>
       )}
 
-      {/* Main content: EventFeed + Content Drafts Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100%-6rem)]">
+      {/* Main content: 3-column layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100%-5rem)]">
         {/* Left: Event Feed */}
-        <div className="lg:col-span-4 flex flex-col">
-          <EventFeed
-            events={wsEvents}
-            pastEvents={pastEvents}
-            onEventSelect={(eventId) => {
-              setSelectedEventId(eventId);
-              // Load drafts for this event
-              setLoadingDrafts(true);
-              getContentDrafts("pending")
-                .then(({ drafts: allDrafts }) => {
-                  // Filter drafts by event_id - ONLY show drafts for this specific event
-                  const eventDrafts = allDrafts.filter((d: any) => d.event_id === eventId);
-                  console.log(`Event ${eventId}: Found ${eventDrafts.length} drafts`);
-                  setDrafts(eventDrafts);
-                })
-                .catch(() => setDrafts([]))
-                .finally(() => setLoadingDrafts(false));
-            }}
-            selectedEventId={selectedEventId}
+        <div className="lg:col-span-3 flex flex-col min-h-0">
+          <EventFeed events={events} />
+        </div>
+
+        {/* Middle: Generation Settings */}
+        <div className="lg:col-span-4 flex flex-col min-h-0">
+          <GenerationSettings
+            draft={currentDraft}
+            isGeneratingImage={isGeneratingImage}
+            repromptMode={repromptMode}
+            setRepromptMode={setRepromptMode}
+            selectedStyle={selectedStyle}
+            setSelectedStyle={setSelectedStyle}
+            repromptText={repromptText}
+            setRepromptText={setRepromptText}
+            onReprompt={handleReprompt}
+            onGenerateImage={handleGenerateImage}
+            onApprove={handleApprove}
+            onDecline={handleDecline}
+            actionLoading={actionLoading}
           />
         </div>
 
-        {/* Right: Content Drafts Panel */}
-        <div className="lg:col-span-8 flex flex-col">
-          <ContentDraftsPanel
-            drafts={drafts}
-            loading={loadingDrafts}
-            onUpdated={loadData}
+        {/* Right: Live Preview */}
+        <div className="lg:col-span-5 flex flex-col min-h-0">
+          <LivePreview
+            draft={currentDraft}
+            loading={false}
           />
         </div>
       </div>

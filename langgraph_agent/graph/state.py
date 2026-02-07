@@ -38,3 +38,4 @@ class AnalysisState(TypedDict, total=False):
 
     # Event callback for WebSocket broadcasting
     event_callback: Any
+    manual_change_pct: float  # Manual override for event triggers

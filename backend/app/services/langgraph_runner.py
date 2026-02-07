@@ -227,6 +227,7 @@ async def run_analysis_with_event(
         "task_id": task_id,
         "event_callback": event_callback,
         "force_anomaly": True,  # Force pipeline to run for manual triggers
+        "manual_change_pct": change_pct,
     })
 
     drafts = result.get("content_drafts", [])
@@ -247,6 +248,7 @@ async def run_analysis_with_event(
         "data": {
             "ticker": ticker,
             "event_id": event_id,
+            "change_pct": result.get("price_data", {}).get("change_pct", 0),
             "is_anomaly": result.get("is_anomaly", False),
             "correlation": result.get("correlation_result", {}),
             "coaching_advice": result.get("coaching_advice", ""),
