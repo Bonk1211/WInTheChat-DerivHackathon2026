@@ -72,6 +72,14 @@ export function sendTestChat(messages: { role: string; content: string }[]) {
   });
 }
 
+// Image Generation
+export function generateImage(data: { ticker: string; content: string; platform?: string }) {
+  return request<{ image_url: string }>("/api/generate-image", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);

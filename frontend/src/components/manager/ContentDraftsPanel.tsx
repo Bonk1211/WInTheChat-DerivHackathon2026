@@ -3,6 +3,7 @@
 import { useState } from "react";
 import CollectedInsights from "./CollectedInsights";
 import TwitterDraftPreview from "./TwitterDraftPreview";
+import { generateImage } from "@/lib/api";
 
 // Mock API function for demo
 const mockUpdateDraft = async (id: string, updates: any) => {
@@ -10,12 +11,6 @@ const mockUpdateDraft = async (id: string, updates: any) => {
     return true;
 };
 
-// Mock Nano Banana image generation
-const mockGenerateNanoBananaImage = async (prompt: string) => {
-    await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate generation time
-    // Return a placeholder image URL (in production, this would be the actual generated image)
-    return "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&h=400&fit=crop";
-};
 
 interface Draft {
     id: string;
@@ -105,22 +100,22 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
         if (!currentDraft) return;
         setIsGeneratingImage(true);
         try {
-            // Create a prompt based on the draft content
-            const imagePrompt = `Editorial illustration for finance news about ${currentDraft.ticker}: ${currentDraft.content}`;
+            const response = await generateImage({
+                ticker: currentDraft.ticker,
+                content: currentDraft.content,
+                platform: currentDraft.platform,
+            });
 
-            // Call the Nano Banana model
-            const newImageUrl = await mockGenerateNanoBananaImage(imagePrompt);
-
-            // Update local draft with the new image URL
             setLocalDrafts(prev =>
                 prev.map(d =>
                     d.id === currentDraft.id
-                        ? { ...d, imageUrl: newImageUrl }
+                        ? { ...d, imageUrl: response.image_url }
                         : d
                 )
             );
         } catch (error) {
-            console.error("Nano Banana generation failed", error);
+            console.error("Image generation failed", error);
+            alert("Failed to generate image. Please try again.");
         } finally {
             setIsGeneratingImage(false);
         }
