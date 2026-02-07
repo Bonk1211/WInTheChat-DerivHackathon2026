@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { sendTestChat } from "@/lib/api";
@@ -94,11 +95,14 @@ function ToolCallCard({ tc, index }: { tc: ToolCallInfo; index: number }) {
   );
 }
 
-export default function ChatPage() {
+function ChatPageInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const contextProcessed = useRef(false);
 
   // Persist messages to sessionStorage on change
   useEffect(() => {
@@ -109,12 +113,84 @@ export default function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Handle context from newsletter modal
+  useEffect(() => {
+    if (contextProcessed.current) return;
+    const contextParam = searchParams.get("context");
+    if (!contextParam) return;
+
+    contextProcessed.current = true;
+
+    try {
+      const context = JSON.parse(atob(contextParam));
+      const { ticker, headline, summary, coaching_snippet, change_pct, timeframe, sentiment } = context;
+
+      // Format timeframe for display
+      const formatTimeframe = (tf: string) => {
+        if (!tf) return "";
+        const match = tf.match(/^(\d+)([hd])$/);
+        if (!match) return tf;
+        const [, value, unit] = match;
+        const num = parseInt(value);
+        return unit === "h" ? (num === 1 ? "1 hour" : `${num} hours`) : (num === 1 ? "1 day" : `${num} days`);
+      };
+
+      const timeframeText = timeframe ? `, moved in ${formatTimeframe(timeframe)}` : "";
+
+      // Build a context message from the assistant
+      const contextMessage: Message = {
+        role: "assistant",
+        content: `I see you're looking at **${ticker}** (${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}%${timeframeText}). Here's what I know about this event:\n\n**${headline}**\n\n${summary}${coaching_snippet ? `\n\n**My initial coaching note:** ${coaching_snippet}` : ""}`,
+      };
+
+      // Auto-send a user question
+      const userQuestion: Message = {
+        role: "user",
+        content: `Based on this ${ticker} event (${sentiment} sentiment, ${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}% move${timeframeText}), what should I do given my trading patterns?`,
+      };
+
+      // Clear previous session and inject context
+      const newMessages = [DEFAULT_MESSAGE, contextMessage, userQuestion];
+      setMessages(newMessages);
+      setLoading(true);
+
+      // Clear the context param from URL
+      router.replace("/portal/user/chat", { scroll: false });
+
+      // Send the auto-question to get AI response
+      const apiMessages = newMessages.map(({ role, content }) => ({ role, content }));
+      sendTestChat(apiMessages)
+        .then(({ reply, tool_calls }) => {
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content: reply,
+              toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
+            },
+          ]);
+        })
+        .catch((err) => {
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content: `Error: ${err instanceof Error ? err.message : "Unknown error"}. Make sure the backend and MCP server are running.`,
+            },
+          ]);
+        })
+        .finally(() => setLoading(false));
+    } catch {
+      // Invalid context param, ignore
+    }
+  }, [searchParams, router]);
+
   const clearChat = () => {
     setMessages([DEFAULT_MESSAGE]);
     sessionStorage.removeItem(STORAGE_KEY);
   };
 
-  const handleSend = async () => {
+  const handleSend = useCallback(async () => {
     if (!input.trim() || loading) return;
 
     const userMsg: Message = { role: "user", content: input.trim() };
@@ -150,7 +226,7 @@ export default function ChatPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [input, loading, messages]);
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)]">
@@ -180,7 +256,6 @@ export default function ChatPage() {
                             <table {...props} className="w-full border-collapse" />
                           </div>
                         ),
-                        // Override global styles where necessary to ensure consistency
                         th: ({ node, ...props }) => (
                           <th {...props} className="bg-[var(--background-secondary)] px-4 py-3 text-left font-semibold text-[var(--text-primary)] border-b border-[var(--card-border)] whitespace-nowrap" />
                         ),
@@ -294,5 +369,17 @@ export default function ChatPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+        <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)]" />
+      </div>
+    }>
+      <ChatPageInner />
+    </Suspense>
   );
 }

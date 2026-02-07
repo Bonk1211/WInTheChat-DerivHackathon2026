@@ -122,9 +122,11 @@ export interface NewsEvent {
   correlation_score: number;
   correlation_strength: string;
   change_pct: number;
-  zscore: number;
+  timeframe?: string;
+  event_type?: string;
   timestamp: string;
   sentiment: string;
+  coaching_snippet?: string;
   is_verified?: boolean;
   retry_count?: number;
   validation_logs?: ValidationLog[];
