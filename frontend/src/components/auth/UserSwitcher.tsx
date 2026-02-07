@@ -60,25 +60,7 @@ export default function UserSwitcher() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
-  async function switchUser(user: UserInfo) {
-    // Fetch fresh data from the DB so balance is up-to-date
-    try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || ""}/api/auth/login`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: user.email }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        user = data.user;
-      }
-    } catch {
-      /* fall back to cached data */
-    }
-
+  function switchUser(user: UserInfo) {
     setActive(user);
     localStorage.setItem("user", JSON.stringify(user));
     addKnownAccount(user);

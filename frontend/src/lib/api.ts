@@ -87,7 +87,7 @@ export function triggerEvent(data: {
   timeframe?: string;
   threshold?: number;
   price_at_trigger?: number;
-}, userId: string = "demo-user", persona: string = "buffett") {
+}, userId: string, persona: string = "buffett") {
   return request<{ event_id: string; task_id: string; status: string }>(
     `/api/events/trigger?user_id=${userId}&persona=${persona}`,
     { method: "POST", body: JSON.stringify(data) }
@@ -112,17 +112,17 @@ export function getEventDetail(eventId: string) {
 }
 
 // Auth
-export function login(email: string) {
+export function login(email: string, password: string) {
   return request<{ user: { id: string; name: string; email: string; balance: number } }>(
     "/api/auth/login",
-    { method: "POST", body: JSON.stringify({ email }) }
+    { method: "POST", body: JSON.stringify({ email, password }) }
   );
 }
 
-export function register(name: string, email: string) {
+export function register(name: string, email: string, password: string) {
   return request<{ user: { id: string; name: string; email: string; balance: number } }>(
     "/api/auth/register",
-    { method: "POST", body: JSON.stringify({ name, email }) }
+    { method: "POST", body: JSON.stringify({ name, email, password }) }
   );
 }
 

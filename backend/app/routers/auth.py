@@ -1,4 +1,4 @@
-"""Auth endpoints — login & register (prototype, no password)."""
+"""Auth endpoints — login & register with plain-text password."""
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr
@@ -8,11 +8,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 class LoginRequest(BaseModel):
     email: EmailStr
+    password: str
 
 
 class RegisterRequest(BaseModel):
     name: str
     email: EmailStr
+    password: str
 
 
 def _get_supabase():
@@ -22,21 +24,24 @@ def _get_supabase():
 
 @router.post("/login")
 async def login(body: LoginRequest):
-    """Look up a user by email."""
+    """Look up a user by email and verify password."""
     sb = _get_supabase()
 
     resp = (
         sb.table("users")
-        .select("id, name, email, balance")
+        .select("id, name, email, balance, password")
         .eq("email", body.email)
         .limit(1)
         .execute()
     )
 
     if not resp.data:
-        raise HTTPException(status_code=401, detail="No account found with that email")
+        raise HTTPException(status_code=401, detail="Invalid email or password")
 
     user = resp.data[0]
+
+    if user["password"] != body.password:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
 
     return {
         "user": {
@@ -66,7 +71,7 @@ async def register(body: RegisterRequest):
 
     resp = (
         sb.table("users")
-        .insert({"name": body.name, "email": body.email})
+        .insert({"name": body.name, "email": body.email, "password": body.password})
         .execute()
     )
 

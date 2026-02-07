@@ -38,7 +38,7 @@ export function useAnalysis() {
         threshold?: number;
         price_at_trigger?: number;
       },
-      userId: string = "demo-user",
+      userId: string,
       persona: string = "buffett"
     ) => {
       setLoading(true);

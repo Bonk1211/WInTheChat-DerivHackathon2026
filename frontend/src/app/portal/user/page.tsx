@@ -5,6 +5,7 @@ import TerminalPanel from "@/components/trading/TerminalPanel";
 import PriceChart from "@/components/trading/PriceChart";
 import TradeHistory from "@/components/trading/TradeHistory";
 import { getTradeHistory } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 import type { PricePoint } from "@/lib/types";
 
 // Demo price data for chart display
@@ -55,7 +56,7 @@ export default function UserPortal() {
 
   const loadTrades = async () => {
     try {
-      const { trades: liveTrades } = await getTradeHistory("demo-user");
+      const { trades: liveTrades } = await getTradeHistory(getActiveUserId());
       if (liveTrades.length > 0) {
         setTrades(liveTrades as typeof DEMO_TRADES);
       }
