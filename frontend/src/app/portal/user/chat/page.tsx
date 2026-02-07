@@ -185,6 +185,9 @@ export default function ChatPage() {
                         ),
                         td: ({ node, ...props }) => (
                           <td {...props} className="px-4 py-3 border-b border-[var(--card-border)] last:border-0 text-[var(--text-secondary)]" />
+                        ),
+                        a: ({ node, ...props }) => (
+                          <a {...props} target="_blank" rel="noopener noreferrer" className="text-[var(--primary)] hover:underline" />
                         )
                       }}
                     >

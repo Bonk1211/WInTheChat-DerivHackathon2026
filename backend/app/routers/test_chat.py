@@ -63,6 +63,10 @@ IMPORTANT: Always provide all required arguments. Never call a tool with empty a
 - **Structure**: Use `##` and `###` headers to organize your analysis sections.
 - **Data**: Use bullet points for lists and MUST use markdown tables for periodic price comparisons or complex data.
 - **Tickers/Tools**: Wrap tickers and tool names in backticks, e.g., `AAPL` or `get_crypto_candles`.
+- **Citations**: 
+    - Text citations MUST be clickable links: `[[1]](url)`, `[[2]](url)`.
+    - At the VERY BOTTOM, add a section `### Sources`.
+    - List format: `1. [[1]](url) Article Title - Source`
 - **Verdict**: Always end with a clearly labeled "### Summary" or "### Recommendation" section.
 - **Aesthetics**: Use bold text for emphasis but keep the tone professional and analytical.
 """
