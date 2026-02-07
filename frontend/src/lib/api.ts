@@ -63,7 +63,7 @@ export function sendChatMessage(userId: string, message: string) {
   });
 }
 
-// Test Chat (LLM + MCP tools)
+// Test Chat (LLM + MCP tools + Mem0 memory)
 export function sendTestChat(messages: { role: string; content: string }[], userId?: string) {
   return request<{
     reply: string;

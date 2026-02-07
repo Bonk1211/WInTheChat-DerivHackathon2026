@@ -104,8 +104,35 @@
 
 | File | Class/Function | Purpose |
 |------|----------------|---------|
-| `app/config.py` | `Settings` | Pydantic settings loaded from env: `gemini_api_key`, `supabase_url`, `supabase_key`, `newsdata_api_key`, `mcp_server_url`, `backend_port`. |
+| `app/config.py` | `Settings` | Pydantic settings loaded from env: `gemini_api_key`, `supabase_url`, `supabase_key`, `newsdata_api_key`, `mcp_server_url`, `backend_port`, `mem0_api_key`. |
 | `app/config.py` | `get_settings()` | LRU-cached settings singleton. |
+
+### Services (continued)
+
+| File | Function | Purpose |
+|------|----------|---------|
+| `services/memory.py` | `get_memory_client()` | Singleton Mem0 Platform client. |
+| `services/memory.py` | `add_memory()` | Store conversation exchanges as persistent memory for a user. |
+| `services/memory.py` | `search_memory()` | Semantic search across user memories. |
+| `services/memory.py` | `get_all_memories()` | Retrieve all stored memories for a user. |
+| `services/memory.py` | `delete_memory()` | Delete a specific memory by ID. |
+| `services/memory.py` | `format_memories_for_prompt()` | Format memories into LLM-ready prompt text. |
+
+### Memory Integration
+
+The Mem0 persistent memory layer adds cross-session context to two key surfaces:
+
+1. **Chat endpoint** (`/api/chat`): Before each response, searches Mem0 for memories relevant to the user's message. After responding, stores the exchange as a new memory. This allows the coaching bot to reference past conversations ("Last time you asked about FOMO, I suggested...").
+
+2. **Behavioral coaching node** (LangGraph Node C): Before generating coaching advice, searches for past coaching history. After generating, stores the advice. This means the pipeline remembers "We warned this user about revenge trading 3 times this week" and can escalate accordingly.
+
+Memory API endpoints:
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/memory/{user_id}` | GET | List all memories for a user |
+| `/api/memory/search` | POST | Semantic search across memories |
+| `/api/memory/{memory_id}` | DELETE | Delete a specific memory |
+| `/api/memory/user/{user_id}` | DELETE | Delete all memories for a user |
 
 ---
 

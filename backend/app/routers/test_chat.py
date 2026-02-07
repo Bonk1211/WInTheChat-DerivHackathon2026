@@ -1,5 +1,6 @@
-"""Test chatbot endpoint with LLM + MCP tool calling."""
+"""Test chatbot endpoint with LLM + MCP tool calling + Mem0 persistent memory."""
 
+import asyncio
 import json
 import logging
 from datetime import date
@@ -8,6 +9,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from fastmcp import Client
 from backend.app.services.llm import get_llm_client
+from backend.app.services.memory import (
+    add_memory,
+    search_memory,
+    format_memories_for_prompt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -126,18 +132,55 @@ async def execute_tool(client: Client, name: str, arguments: dict) -> dict | lis
 
 @router.post("/test-chat")
 async def test_chat(req: ChatRequest) -> ChatResponse:
-    """Chat endpoint that uses LLM with MCP tool access."""
+    """Chat endpoint that uses LLM with MCP tool access + Mem0 memory."""
+
+    user_id = req.user_id.strip() or "demo-user"
+    print(f"[TestChat] user_id='{user_id}', messages={len(req.messages)}")
+
+    # Search Mem0 for relevant memories based on the last user message
+    memory_context = ""
+    last_user_msg = ""
+    for msg in reversed(req.messages):
+        if msg.get("role") == "user":
+            last_user_msg = msg.get("content", "")
+            break
+    if last_user_msg:
+        try:
+            memories = await search_memory(query=last_user_msg, user_id=user_id, limit=5)
+            memory_context = format_memories_for_prompt(memories)
+            print(f"[TestChat] Found {len(memories)} memories for user '{user_id}'")
+        except Exception as e:
+            print(f"[TestChat] Memory search error: {e}")
 
     llm = get_llm_client()
     tool_call_log: list[ToolCallLog] = []
+
+    async def _store_chat_memory(reply_text: str):
+        """Fire-and-forget: store the last user message + reply in Mem0."""
+        if last_user_msg and reply_text:
+            try:
+                await add_memory(
+                    messages=[
+                        {"role": "user", "content": last_user_msg},
+                        {"role": "assistant", "content": reply_text[:500]},
+                    ],
+                    user_id=user_id,
+                    metadata={"source": "test-chat"},
+                )
+                print(f"[TestChat] Memory stored for user '{user_id}'")
+            except Exception as e:
+                print(f"[TestChat] Memory store error: {e}")
 
     async with Client(MCP_SERVER_URL) as mcp_client:
         # Discover all available MCP tools
         openai_tools = await discover_tools(mcp_client)
 
-        # Build messages with system prompt + user context
+        # Build messages with system prompt + memory context + user context
+        system_prompt = build_system_prompt()
+        if memory_context:
+            system_prompt += f"\n\n## User Memory (from past interactions):\n{memory_context}\nUse these memories to personalize your responses."
         messages = [
-            {"role": "system", "content": build_system_prompt()},
+            {"role": "system", "content": system_prompt},
             {"role": "system", "content": f"The current user's ID is: {req.user_id} — always use this exact value as user_id when calling any tool that requires it (e.g. get_favorite_assets, update_favorite_assets, query_user_patterns). Never ask the user for their ID."},
         ] + req.messages
 
@@ -165,6 +208,7 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
                         messages=messages,
                     )
                     reply = summary.choices[0].message.content or "I gathered data but couldn't generate a summary."
+                asyncio.create_task(_store_chat_memory(reply))
                 return ChatResponse(reply=reply, tool_calls=tool_call_log)
 
             # Append assistant message with tool calls
@@ -244,6 +288,7 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
                     messages=messages,
                 )
                 reply = fallback.choices[0].message.content or "I had trouble using my tools. Please try rephrasing your question."
+                asyncio.create_task(_store_chat_memory(reply))
                 return ChatResponse(reply=reply, tool_calls=tool_call_log)
 
     # Safety: if we exhaust iterations, return what we have
