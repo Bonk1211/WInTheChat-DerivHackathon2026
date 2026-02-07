@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { sendTestChat } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 
 const PRESET_QUESTIONS = [
   {
@@ -127,7 +128,7 @@ export default function ChatPage() {
         content,
       }));
 
-      const { reply, tool_calls } = await sendTestChat(apiMessages);
+      const { reply, tool_calls } = await sendTestChat(apiMessages, getActiveUserId());
 
       setMessages((prev) => [
         ...prev,
@@ -237,7 +238,7 @@ export default function ChatPage() {
                   setMessages((prev) => [...prev, userMsg]);
                   setInput("");
                   setLoading(true);
-                  sendTestChat([...messages, userMsg].map(({ role, content }) => ({ role, content })))
+                  sendTestChat([...messages, userMsg].map(({ role, content }) => ({ role, content })), getActiveUserId())
                     .then(({ reply, tool_calls }) => {
                       setMessages((prev) => [
                         ...prev,

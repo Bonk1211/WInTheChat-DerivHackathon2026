@@ -1,8 +1,15 @@
 """User endpoints - newsletter and profile."""
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 router = APIRouter(tags=["users"])
+
+
+class UpdateFavoritesRequest(BaseModel):
+    action: str  # "add", "remove", or "set"
+    ticker: str | list[str]
+    source: str = "manual"  # "manual", "chat_mention", or "trade"
 
 
 # In-memory demo newsletter events
@@ -166,3 +173,107 @@ async def get_newsletter(user_id: str):
 
     # Fallback to demo data
     return {"events": DEMO_NEWSLETTER}
+
+
+@router.get("/users/{user_id}/profile")
+async def get_user_profile(user_id: str):
+    """Get user profile with favorite assets, holdings, and stats."""
+    try:
+        from backend.app.services.supabase_client import get_supabase
+        sb = get_supabase()
+
+        # Resolve user_id if it's a string alias like "demo-user"
+        actual_user_id = user_id
+        if user_id == "demo-user":
+            user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+            if user_resp.data:
+                actual_user_id = user_resp.data["id"]
+
+        # Fetch user with favorite assets
+        user_resp = sb.table("users").select("*").eq("id", actual_user_id).single().execute()
+        user = user_resp.data
+
+        # Calculate holdings from trade_history
+        trades_resp = sb.table("trade_history").select("ticker, action, amount, entry_price").eq("user_id", actual_user_id).execute()
+        trades = trades_resp.data or []
+
+        holdings = {}
+        for trade in trades:
+            ticker = trade["ticker"]
+            if ticker not in holdings:
+                holdings[ticker] = {"ticker": ticker, "quantity": 0, "total_cost": 0}
+
+            if trade["action"] == "buy":
+                holdings[ticker]["quantity"] += 1
+                holdings[ticker]["total_cost"] += float(trade["amount"])
+            elif trade["action"] == "sell":
+                holdings[ticker]["quantity"] -= 1
+                holdings[ticker]["total_cost"] -= float(trade["amount"])
+
+        # Filter out zero positions
+        active_holdings = [
+            {
+                **h,
+                "avg_entry_price": h["total_cost"] / h["quantity"] if h["quantity"] > 0 else 0
+            }
+            for h in holdings.values()
+            if h["quantity"] > 0
+        ]
+
+        # Fetch behavioral metrics
+        try:
+            metrics_resp = sb.table("behavioral_metrics").select("*").eq("user_id", actual_user_id).single().execute()
+            metrics = metrics_resp.data if metrics_resp.data else {}
+        except Exception:
+            metrics = {}
+
+        return {
+            "user": {
+                "id": user["id"],
+                "name": user["name"],
+                "email": user["email"],
+                "balance": float(user["balance"]),
+                "created_at": user["created_at"],
+                "favorite_assets": user.get("favorite_assets", []) or [],
+                "asset_metadata": user.get("asset_metadata", {}) or {},
+            },
+            "holdings": active_holdings,
+            "behavioral_metrics": metrics,
+        }
+
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@router.put("/users/{user_id}/favorites")
+async def update_favorites(user_id: str, body: UpdateFavoritesRequest):
+    """Update user's favorite assets via MCP tool.
+
+    Body: {
+        "action": "add" | "remove" | "set",
+        "ticker": "NVDA" | ["NVDA", "AAPL"],
+        "source": "manual" (optional)
+    }
+    """
+    try:
+        from langgraph_agent.graph.mcp_client import call_mcp_tool
+
+        # Resolve user_id if it's a string alias like "demo-user"
+        actual_user_id = user_id
+        if user_id == "demo-user":
+            from backend.app.services.supabase_client import get_supabase
+            sb = get_supabase()
+            user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+            if user_resp.data:
+                actual_user_id = user_resp.data["id"]
+
+        result = await call_mcp_tool("update_favorite_assets", {
+            "user_id": actual_user_id,
+            "action": body.action,
+            "ticker": body.ticker,
+            "source": body.source,
+        })
+
+        return result
+    except Exception as e:
+        return {"success": False, "error": str(e)}

@@ -77,6 +77,7 @@ export default function PortalLayout({
                   { href: "/portal/user", label: "Terminal", exact: true },
                   { href: "/portal/user/chat", label: "Coach" },
                   { href: "/portal/user/newsletter", label: "Newsletter" },
+                  { href: "/portal/user/profile", label: "Profile" },
                 ].map((item) => {
                   const active = item.exact
                     ? pathname === item.href

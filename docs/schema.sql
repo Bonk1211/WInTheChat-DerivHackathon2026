@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     balance NUMERIC(12, 2) NOT NULL DEFAULT 10000.00,
+    favorite_assets TEXT[] DEFAULT '{}',
+    asset_metadata JSONB DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -55,3 +57,4 @@ CREATE INDEX idx_trade_history_user_id ON trade_history(user_id);
 CREATE INDEX idx_trade_history_ticker ON trade_history(ticker);
 CREATE INDEX idx_content_drafts_status ON content_drafts(status);
 CREATE INDEX idx_content_drafts_persona ON content_drafts(persona);
+CREATE INDEX idx_users_favorite_assets ON users USING GIN(favorite_assets);
