@@ -52,7 +52,7 @@ export default function TerminalPanel({ onTradeExecuted }: Props) {
             onChange={(e) => setTicker(e.target.value)}
             className="w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-3 text-[var(--foreground)] transition-colors focus:border-[var(--primary)] focus:outline-none"
           >
-            {["NVDA", "AAPL", "TSLA", "MSFT", "GOOGL", "AMZN", "META", "BTC", "GOLD", "SILVER"].map((t) => (
+            {["NVDA", "AAPL", "TSLA", "MSFT", "GOOGL", "AMZN", "META"].map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
