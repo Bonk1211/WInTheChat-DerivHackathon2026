@@ -29,10 +29,10 @@ class EventTriggerResponse(BaseModel):
 async def trigger_event(
     body: EventTriggerRequest,
     background_tasks: BackgroundTasks,
-    user_id: str = Query("demo-user", description="User ID"),
+    user_id: str = Query("demo-user", description="User ID for personalization. Use 'all' to generate newsletters for all users."),
     persona: str = Query("buffett", description="Persona: buffett, trump, burry, or all"),
 ):
-    """Manually trigger a market event. Creates event record, runs analysis pipeline, generates newsletters and content drafts."""
+    """Manually trigger a market event. Creates event record, runs analysis pipeline, generates newsletters for specified user(s) and content drafts."""
     from backend.app.services.supabase_client import get_supabase
     from backend.app.services.langgraph_runner import run_analysis_with_event
 
