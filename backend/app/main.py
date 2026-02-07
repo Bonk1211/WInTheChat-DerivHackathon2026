@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.routers import analysis, trades, content, chat, users, test_chat
+from backend.app.routers import analysis, auth, trades, content, chat, users, test_chat
 from backend.app.ws.manager import ws_router
 
 app = FastAPI(title="WInTheChat", version="0.1.0")
@@ -14,6 +14,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/api")
 app.include_router(analysis.router, prefix="/api")
 app.include_router(trades.router, prefix="/api")
 app.include_router(content.router, prefix="/api")

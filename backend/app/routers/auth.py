@@ -1,0 +1,85 @@
+"""Auth endpoints — login & register (prototype, no password)."""
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, EmailStr
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+
+
+class RegisterRequest(BaseModel):
+    name: str
+    email: EmailStr
+
+
+def _get_supabase():
+    from backend.app.services.supabase_client import get_supabase
+    return get_supabase()
+
+
+@router.post("/login")
+async def login(body: LoginRequest):
+    """Look up a user by email."""
+    sb = _get_supabase()
+
+    resp = (
+        sb.table("users")
+        .select("id, name, email, balance")
+        .eq("email", body.email)
+        .limit(1)
+        .execute()
+    )
+
+    if not resp.data:
+        raise HTTPException(status_code=401, detail="No account found with that email")
+
+    user = resp.data[0]
+
+    return {
+        "user": {
+            "id": user["id"],
+            "name": user["name"],
+            "email": user["email"],
+            "balance": float(user["balance"]),
+        }
+    }
+
+
+@router.post("/register")
+async def register(body: RegisterRequest):
+    """Create a new user account."""
+    sb = _get_supabase()
+
+    existing = (
+        sb.table("users")
+        .select("id")
+        .eq("email", body.email)
+        .limit(1)
+        .execute()
+    )
+
+    if existing.data:
+        raise HTTPException(status_code=409, detail="Email already registered")
+
+    resp = (
+        sb.table("users")
+        .insert({"name": body.name, "email": body.email})
+        .execute()
+    )
+
+    if not resp.data:
+        raise HTTPException(status_code=500, detail="Failed to create account")
+
+    user = resp.data[0]
+
+    return {
+        "user": {
+            "id": user["id"],
+            "name": user["name"],
+            "email": user["email"],
+            "balance": float(user["balance"]),
+        }
+    }

@@ -72,6 +72,21 @@ export function sendTestChat(messages: { role: string; content: string }[]) {
   });
 }
 
+// Auth
+export function login(email: string) {
+  return request<{ user: { id: string; name: string; email: string; balance: number } }>(
+    "/api/auth/login",
+    { method: "POST", body: JSON.stringify({ email }) }
+  );
+}
+
+export function register(name: string, email: string) {
+  return request<{ user: { id: string; name: string; email: string; balance: number } }>(
+    "/api/auth/register",
+    { method: "POST", body: JSON.stringify({ name, email }) }
+  );
+}
+
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);
