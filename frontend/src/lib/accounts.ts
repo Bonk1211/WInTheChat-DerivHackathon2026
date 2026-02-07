@@ -35,3 +35,9 @@ export function removeKnownAccount(id: string): void {
 export function clearKnownAccounts(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
+
+/** Return the most recent known account that isn't the given id, or null. */
+export function getNextAccount(excludeId: string): StoredAccount | null {
+  const others = getKnownAccounts().filter((a) => a.id !== excludeId);
+  return others.length > 0 ? others[others.length - 1] : null;
+}

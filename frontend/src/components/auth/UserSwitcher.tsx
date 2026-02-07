@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { getKnownAccounts, addKnownAccount, removeKnownAccount, clearKnownAccounts } from "@/lib/accounts";
+import { getKnownAccounts, addKnownAccount, removeKnownAccount, clearKnownAccounts, getNextAccount } from "@/lib/accounts";
 
 interface UserInfo {
   id: string;
@@ -89,16 +89,26 @@ export default function UserSwitcher() {
   function handleRemoveAccount(id: string) {
     removeKnownAccount(id);
     setUsers(getKnownAccounts());
-    // If removing the active account, sign out
     if (active?.id === id) {
       handleLogout();
     }
   }
 
   function handleLogout() {
+    const currentId = active?.id || "";
+
+    // Remove this account so they must log in again to use it
+    removeKnownAccount(currentId);
     localStorage.removeItem("user");
-    setOpen(false);
-    window.location.href = "/login";
+
+    const next = getNextAccount(currentId);
+
+    if (next) {
+      switchUser(next);
+    } else {
+      setOpen(false);
+      window.location.href = "/login";
+    }
   }
 
   function handleLogoutAll() {
