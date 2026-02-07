@@ -84,12 +84,12 @@ async def generate_image(ticker: str, content: str, platform: str = "x", style: 
     prompt = build_image_prompt(ticker, content, platform, style, manual_prompt)
     
     # 2. Call Google GenAI API
-    # Use Nano Banana (Gemini 2.5 Flash Image) for generation
+    # Gemini 2.5 Pro Image requires TEXT+IMAGE modalities (image-only not supported)
     response = client.models.generate_content(
-        model="gemini-2.5-flash-image",
+        model="gemini-3-pro-image-preview",
         contents=prompt,
         config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"],
+            response_modalities=["TEXT", "IMAGE"],
         ),
     )
 

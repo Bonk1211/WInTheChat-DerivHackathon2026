@@ -155,7 +155,7 @@ async def update_draft(draft_id: str, update: DraftUpdate):
                                 f"Original post:\n{clean_content}\n\n"
                                 f"Manager's instructions: {update.reprompt}\n\n"
                                 f"Platform: {platform}\n"
-                                f"{'Max 280 characters for X/Twitter.' if platform == 'x' else 'Write 2-3 professional paragraphs for LinkedIn.'}\n"
+                                f"{'Max 1000 characters for X/Twitter.' if platform == 'x' else 'Write 2-3 professional paragraphs for LinkedIn.'}\n"
                                 f"Output ONLY the final post text. No JSON, no markdown formatting."
                             ),
                         },
@@ -207,7 +207,7 @@ async def generate_content(req: GenerateRequest):
 
         persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["buffett"])
         platform_hint = (
-            "Max 280 characters for X/Twitter."
+            "Max 1000 characters for X/Twitter."
             if req.platform == "x"
             else "Write 2-3 professional paragraphs for LinkedIn."
         )

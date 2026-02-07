@@ -20,9 +20,11 @@ interface Props {
     draft: Draft | null;
     hashtags?: string[];
     loading: boolean;
+    userName?: string;
+    userHandle?: string;
 }
 
-export default function LivePreview({ draft, hashtags = [], loading }: Props) {
+export default function LivePreview({ draft, hashtags = [], loading, userName = "WInTheChat", userHandle = "@winthechat" }: Props) {
     const [previewPlatform, setPreviewPlatform] = useState<"twitter" | "linkedin">("twitter");
 
     if (loading) {
@@ -30,7 +32,6 @@ export default function LivePreview({ draft, hashtags = [], loading }: Props) {
             <div className="bg-[var(--card)] border border-[var(--card-border)] rounded-xl flex-1 flex flex-col shadow-[var(--shadow-m)] overflow-hidden h-full">
                 <div className="p-4 border-b border-[var(--card-border)] bg-[var(--background-secondary)]">
                     <h2 className="font-medium text-[var(--foreground)] flex items-center gap-2">
-                        <span className="text-green-500">👁️</span>
                         Live Preview
                     </h2>
                 </div>
@@ -46,7 +47,6 @@ export default function LivePreview({ draft, hashtags = [], loading }: Props) {
             <div className="bg-[var(--card)] border border-[var(--card-border)] rounded-xl flex-1 flex flex-col shadow-[var(--shadow-m)] overflow-hidden h-full">
                 <div className="p-4 border-b border-[var(--card-border)] bg-[var(--background-secondary)]">
                     <h2 className="font-medium text-[var(--foreground)] flex items-center gap-2">
-                        <span className="text-green-500">👁️</span>
                         Live Preview
                     </h2>
                 </div>
@@ -70,7 +70,6 @@ export default function LivePreview({ draft, hashtags = [], loading }: Props) {
             <div className="p-4 border-b border-[var(--card-border)] bg-[var(--background-secondary)]">
                 <div className="flex items-center justify-between">
                     <h2 className="font-medium text-[var(--foreground)] flex items-center gap-2">
-                        <span className="text-green-500">👁️</span>
                         Live Preview
                     </h2>
 
@@ -111,6 +110,8 @@ export default function LivePreview({ draft, hashtags = [], loading }: Props) {
                                 content={draft.content}
                                 hashtags={hashtags}
                                 imageUrl={draft.imageUrl}
+                                userName={userName}
+                                userHandle={userHandle}
                             />
                         ) : (
                             <LinkedInDraftPreview
@@ -119,6 +120,7 @@ export default function LivePreview({ draft, hashtags = [], loading }: Props) {
                                 content={draft.content}
                                 hashtags={hashtags}
                                 imageUrl={draft.imageUrl}
+                                userName={userName}
                             />
                         )}
                     </div>

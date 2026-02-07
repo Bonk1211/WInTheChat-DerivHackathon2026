@@ -8,6 +8,7 @@ interface Props {
     content: string;
     hashtags?: string[];
     imageUrl?: string;
+    userName?: string;
 }
 
 function renderContentWithHashtags(text: string, color: string): ReactNode[] {
@@ -18,8 +19,9 @@ function renderContentWithHashtags(text: string, color: string): ReactNode[] {
     );
 }
 
-export default function LinkedInDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl }: Props) {
+export default function LinkedInDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl, userName = "WInTheChat" }: Props) {
     const isPositive = changePct >= 0;
+    const initial = userName.charAt(0).toUpperCase();
 
     return (
         <div className="bg-white rounded-lg border border-[#e0e0e0] w-full max-w-[555px] mx-auto font-['-apple-system','BlinkMacSystemFont','Segoe UI',sans-serif] shadow-sm">
@@ -29,7 +31,7 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
                     {/* Profile Picture */}
                     <div className="flex-shrink-0">
                         <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0a66c2] to-[#004182] flex items-center justify-center">
-                            <span className="text-white font-bold text-lg">D</span>
+                            <span className="text-white font-bold text-lg">{initial}</span>
                         </div>
                     </div>
 
@@ -38,7 +40,7 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
                         <div className="flex items-start justify-between">
                             <div>
                                 <div className="flex items-center gap-1">
-                                    <span className="font-semibold text-[14px] text-[#000000e6] hover:text-[#0a66c2] hover:underline cursor-pointer">Deriv</span>
+                                    <span className="font-semibold text-[14px] text-[#000000e6] hover:text-[#0a66c2] hover:underline cursor-pointer">{userName}</span>
                                     <span className="text-[12px] text-[#00000099]">• 1st</span>
                                 </div>
                                 <p className="text-[12px] text-[#00000099] line-clamp-1">134,892 followers</p>

@@ -43,18 +43,18 @@ const CAPTION_CHIPS = [
 ];
 
 const STYLES = [
-    { name: "Modern Flat Vector", icon: "🎨" },
-    { name: "3D Isometric Glass", icon: "🧊" },
-    { name: "Editorial Collage", icon: "📰" },
-    { name: "Abstract Data Flow", icon: "🌊" }
+    { name: "Modern Flat Vector" },
+    { name: "3D Isometric Glass" },
+    { name: "Editorial Collage" },
+    { name: "Abstract Data Flow" }
 ];
 
 const ASPECT_RATIOS = [
-    { label: "1:1", value: "1:1 Square", icon: "⬜" },
-    { label: "16:9", value: "16:9 Wide", icon: "▭" },
-    { label: "9:16", value: "9:16 Story", icon: "▯" },
-    { label: "4:5", value: "4:5 Portrait", icon: "📐" },
-    { label: "Free", value: "21.0 x 23.0", icon: "💠" }
+    { label: "1:1", value: "1:1 Square" },
+    { label: "16:9", value: "16:9 Wide" },
+    { label: "9:16", value: "9:16 Story" },
+    { label: "4:5", value: "4:5 Portrait" },
+    { label: "Free", value: "21.0 x 23.0" }
 ];
 
 export default function GenerationSettings({
@@ -81,7 +81,7 @@ export default function GenerationSettings({
     const noDraft = !draft;
 
     return (
-        <div className="flex flex-col h-full bg-[var(--card)] rounded-xl border border-[var(--card-border)] shadow-[var(--shadow-m)] overflow-hidden">
+        <div className="relative flex flex-col h-full bg-[var(--card)] rounded-xl border border-[var(--card-border)] shadow-[var(--shadow-m)] overflow-hidden">
             {/* Minimal Tab Switcher - Floating look */}
             <div className="px-4 pt-4 pb-2">
                 <div className="bg-[var(--background)] p-1 rounded-lg border border-[var(--card-border)] flex">
@@ -92,7 +92,7 @@ export default function GenerationSettings({
                                 : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                             }`}
                     >
-                        <span>🖼️</span> Image
+                        Image
                     </button>
                     <button
                         onClick={() => setRepromptMode("caption")}
@@ -101,7 +101,7 @@ export default function GenerationSettings({
                                 : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                             }`}
                     >
-                        <span>✍️</span> Text
+                        Text
                     </button>
                 </div>
             </div>
@@ -127,8 +127,7 @@ export default function GenerationSettings({
                                                 : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--text-secondary)] hover:text-[var(--foreground)]"
                                             }`}
                                     >
-                                        <span className="text-lg leading-none filter drop-shadow-sm">{ratio.icon}</span>
-                                        <span className="text-[9px] font-medium">{ratio.label}</span>
+                                        <span className="text-xs font-medium">{ratio.label}</span>
                                     </button>
                                 ))}
                             </div>
@@ -149,37 +148,34 @@ export default function GenerationSettings({
                                                 : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:bg-[var(--background-secondary)]"
                                             }`}
                                     >
-                                        <span className="text-lg">{style.icon}</span>
                                         <span className="text-xs font-medium">{style.name}</span>
                                     </button>
                                 ))}
                             </div>
                         </div>
 
-                        {/* Persona Voice */}
-                        <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
-                                Persona Voice
-                            </label>
-                            <PersonaSelector value={persona} onChange={onPersonaChange} />
-                        </div>
-
-                        {/* Image Prompt - Integrated with Chips */}
+                        {/* Image Prompt */}
                         <div className="space-y-2">
                             <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
                                 Prompt
                             </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
+                            <div className="relative group">
+                                <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    onKeyDown={(e) => e.key === "Enter" && onReprompt()}
-                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 pl-3 pr-10 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none placeholder:text-[var(--text-muted)] shadow-sm"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter" && !e.shiftKey) {
+                                            e.preventDefault();
+                                            onReprompt();
+                                        }
+                                    }}
+                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 px-3 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none placeholder:text-[var(--text-muted)] min-h-[100px] resize-y shadow-sm transition-all group-hover:border-[var(--text-muted)]"
                                     placeholder="Describe your image..."
                                 />
-                                <div className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-[var(--card)] rounded-md border border-[var(--card-border)]">
-                                    <span className="text-xs text-[var(--text-muted)]">⌘</span>
+                                <div className="absolute right-2 bottom-2">
+                                    <span className="text-[10px] text-[var(--text-muted)] bg-[var(--card)] px-1.5 py-0.5 rounded border border-[var(--card-border)]">
+                                        ↵ Enter
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -282,26 +278,21 @@ export default function GenerationSettings({
                     )}
                 </button>
 
-                {/* Secondary Actions (Approve/Decline) */}
-                {!noDraft && (
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                        <button
-                            onClick={onDecline}
-                            disabled={actionLoading}
-                            className="px-4 py-2.5 rounded-lg border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[#FF4444] hover:bg-[#FF4444]/5 hover:border-[#FF4444]/20 text-xs font-medium transition-all"
-                        >
-                            Discard
-                        </button>
-                        <button
-                            onClick={onApprove}
-                            disabled={actionLoading}
-                            className="px-4 py-2.5 rounded-lg border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[#00C853] hover:bg-[#00C853]/5 hover:border-[#00C853]/20 text-xs font-medium transition-all"
-                        >
-                            Approve
-                        </button>
-                    </div>
-                )}
             </div>
+
+            {/* Image Generation Loading Modal */}
+            {isGeneratingImage && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl">
+                    <div className="flex flex-col items-center gap-4 p-6 rounded-xl bg-[var(--card)] border border-[var(--card-border)] shadow-2xl">
+                        <div className="relative h-12 w-12">
+                            <div className="absolute inset-0 rounded-full border-2 border-purple-500/30" />
+                            <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-purple-500 animate-spin" />
+                        </div>
+                        <p className="text-sm font-medium text-[var(--foreground)]">Generating image...</p>
+                        <p className="text-xs text-[var(--text-muted)]">This may take a moment</p>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
