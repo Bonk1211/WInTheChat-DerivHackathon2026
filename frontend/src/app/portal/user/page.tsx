@@ -24,6 +24,20 @@ const DEMO_PRICES: Record<string, PricePoint[]> = {
     { date: "2025-01-30", open: 225.00, high: 227.30, low: 224.10, close: 226.80, volume: 41000000 },
     { date: "2025-01-31", open: 226.50, high: 228.00, low: 225.80, close: 227.10, volume: 39000000 },
   ],
+  TSLA: [
+    { date: "2025-01-27", open: 398.00, high: 405.20, low: 394.50, close: 402.80, volume: 95000000 },
+    { date: "2025-01-28", open: 401.50, high: 410.00, low: 398.30, close: 406.20, volume: 88000000 },
+    { date: "2025-01-29", open: 407.00, high: 415.80, low: 403.10, close: 412.50, volume: 102000000 },
+    { date: "2025-01-30", open: 411.00, high: 418.50, low: 408.20, close: 416.30, volume: 91000000 },
+    { date: "2025-01-31", open: 415.80, high: 420.00, low: 410.50, close: 414.80, volume: 87000000 },
+  ],
+  MSFT: [
+    { date: "2025-01-27", open: 440.20, high: 445.10, low: 438.50, close: 443.80, volume: 22000000 },
+    { date: "2025-01-28", open: 443.00, high: 448.30, low: 441.20, close: 446.50, volume: 20000000 },
+    { date: "2025-01-29", open: 446.80, high: 450.00, low: 444.10, close: 448.20, volume: 19000000 },
+    { date: "2025-01-30", open: 447.50, high: 452.80, low: 445.90, close: 451.30, volume: 21000000 },
+    { date: "2025-01-31", open: 451.00, high: 455.20, low: 449.10, close: 453.80, volume: 20500000 },
+  ],
 };
 
 const DEMO_TRADES = [
