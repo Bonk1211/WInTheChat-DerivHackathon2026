@@ -78,110 +78,11 @@ DEMO_NEWSLETTER = [
 @router.get("/users/{user_id}/newsletter")
 async def get_newsletter(user_id: str):
     """Get personalized event-driven newsletter for a user."""
-    try:
-        from backend.app.services.supabase_client import get_supabase
-        sb = get_supabase()
-
-        # Resolve user_id if it's a string alias like "demo-user"
-        actual_user_id = user_id
-        if user_id == "demo-user":
-            # Look up the Demo Trader user
-            user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
-            if user_resp.data:
-                actual_user_id = user_resp.data["id"]
-
-        # Try user_newsletters table first (new event-driven flow)
-        resp = (
-            sb.table("user_newsletters")
-            .select("*, market_events(change_pct, event_type, timeframe, metadata)")
-            .eq("user_id", actual_user_id)
-            .order("created_at", desc=True)
-            .limit(20)
-            .execute()
-        )
-        newsletters = resp.data or []
-
-        if newsletters:
-            events = []
-            for nl in newsletters:
-                market_evt = nl.get("market_events", {}) or {}
-                change_pct = market_evt.get("change_pct", 0)
-                
-                # Extract fact-checking data from metadata JSONB field if available
-                metadata = nl.get("metadata", {}) or {}
-                
-                events.append({
-                    "id": nl["id"],
-                    "event_id": nl.get("event_id"),
-                    "ticker": nl["ticker"],
-                    "headline": nl["headline"],
-                    "summary": nl["summary"],
-                    "correlation_score": nl.get("correlation_score", 0),
-                    "correlation_strength": "Strong" if (nl.get("correlation_score") or 0) >= 0.6 else "Moderate",
-                    "change_pct": change_pct,
-                    "timeframe": market_evt.get("timeframe", ""),
-                    "event_type": market_evt.get("event_type", ""),
-                    "timestamp": nl.get("created_at", ""),
-                    "sentiment": nl.get("sentiment", "neutral"),
-                    "coaching_snippet": nl.get("coaching_snippet", ""),
-                    "is_read": nl.get("is_read", False),
-                    # Fact-checking fields from metadata JSONB
-                    "is_verified": metadata.get("is_verified", True),
-                    "retry_count": metadata.get("retry_count", 0),
-                    "validation_logs": metadata.get("validation_logs", []),
-                })
-            
-            has_validation = any(e.get("validation_logs") for e in events)
-            if not has_validation:
-                return {"events": DEMO_NEWSLETTER}
-                
-            return {"events": events}
-
-        # Fallback: read from content_drafts (legacy flow)
-        drafts_resp = (
-            sb.table("content_drafts")
-            .select("*")
-            .order("created_at", desc=True)
-            .limit(10)
-            .execute()
-        )
-        drafts = drafts_resp.data or []
-
-        events = []
-        seen_tickers = set()
-        for draft in drafts:
-            ticker = draft.get("ticker", "")
-            if ticker in seen_tickers:
-                continue
-            seen_tickers.add(ticker)
-
-            ctx = draft.get("analysis_context", {}) or {}
-            events.append({
-                "id": draft["id"],
-                "ticker": ticker,
-                "headline": draft.get("event_summary", ""),
-                "summary": draft.get("correlation_justification", ""),
-                "correlation_score": draft.get("correlation_score", 0),
-                "correlation_strength": "Strong" if (draft.get("correlation_score") or 0) >= 0.6 else "Moderate",
-                "change_pct": ctx.get("price_change", 0),
-                "timeframe": ctx.get("timeframe", ""),
-                "event_type": ctx.get("event_type", ""),
-                "timestamp": draft.get("created_at", ""),
-                "sentiment": "negative" if ctx.get("price_change", 0) < 0 else "positive",
-                "coaching_snippet": ctx.get("coaching_advice", ""),
-                # Fact-checking fields from analysis_context
-                "is_verified": ctx.get("is_verified", True),
-                "retry_count": ctx.get("retry_count", 0),
-                "validation_logs": ctx.get("validation_logs", []),
-            })
-
-        if events:
-            return {"events": events}
-    except Exception:
-        pass
-
-    # Fallback to demo data
+    # --- DEMO HACK: return hardcoded newsletter for all users (hackathon demo) ---
+    # TODO: restore dynamic Supabase queries after demo
+    # Previously: queried user_newsletters + market_events, then content_drafts as fallback
     return {"events": DEMO_NEWSLETTER}
+    # --- END DEMO HACK ---
 
 
 @router.get("/users/{user_id}/profile")
