@@ -24,6 +24,12 @@ class AnalysisState(TypedDict, total=False):
     # Node D: Content Generation
     content_drafts: list[dict[str, Any]]
 
+    # Node E: Fact-Checking
+    validation_logs: list[dict[str, Any]]
+    is_verified: bool
+    retry_count: int
+    correction_prompt: str  # Instructions for content_generator on retry
+
     # Control
     should_continue: bool
     error: str | None
