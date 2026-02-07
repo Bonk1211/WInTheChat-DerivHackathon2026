@@ -23,7 +23,11 @@ def _get_tavily_client():
 
 
 async def _extract_claims(drafts: list[dict]) -> list[dict]:
-    """Use Gemini to extract verifiable claims from content drafts."""
+    """Use Gemini to extract verifiable claims from content drafts.
+
+    Claims are tagged with a 'section' field: 'price_action', 'news_correlation'.
+    Coaching claims are excluded by the prompt.
+    """
     # Build a text block of all draft content
     posts_text = ""
     for i, draft in enumerate(drafts):
@@ -51,7 +55,10 @@ async def _extract_claims(drafts: list[dict]) -> list[dict]:
 
     try:
         claims = json.loads(cleaned)
-        return claims if isinstance(claims, list) else []
+        if not isinstance(claims, list):
+            return []
+        # Filter out any coaching claims that slipped through
+        return [c for c in claims if c.get("section") != "coaching"]
     except json.JSONDecodeError:
         return []
 
@@ -97,7 +104,6 @@ async def _verify_price_claim(claim: dict, ticker: str) -> dict:
 
         elif claim_type in ("target_price", "market_cap", "earnings"):
             # These are forward-looking or derived; we can't easily verify in real-time
-            # Mark as passed with a note
             log_entry["passed"] = True
             log_entry["source"] = "skipped (forward-looking)"
 
@@ -158,10 +164,11 @@ async def fact_checker(state: AnalysisState) -> dict:
     """Validate all claims in content drafts against real-time data and news sources.
 
     Flow:
-        1. Extract verifiable claims from content drafts via LLM
-        2. Verify price/percentage claims against Finnhub
-        3. Verify news event claims against Tavily (2-source rule)
-        4. Set is_verified=True if all pass, otherwise build correction prompt
+        1. Extract verifiable claims from content drafts via LLM (section-aware)
+        2. Verify price_action claims against Finnhub
+        3. Verify news_correlation claims against Tavily (2-source rule)
+        4. Auto-pass coaching claims (filtered out during extraction)
+        5. Set is_verified=True if all pass, otherwise build correction prompt
     """
     drafts = state.get("content_drafts", [])
     retry_count = state.get("retry_count", 0)
@@ -174,7 +181,7 @@ async def fact_checker(state: AnalysisState) -> dict:
             "retry_count": retry_count,
         }
 
-    # Step 1: Extract claims
+    # Step 1: Extract claims (coaching claims are excluded by the prompt)
     claims = await _extract_claims(drafts)
 
     if not claims:
@@ -196,12 +203,13 @@ async def fact_checker(state: AnalysisState) -> dict:
             "retry_count": retry_count,
         }
 
-    # Step 2 & 3: Verify each claim
+    # Step 2 & 3: Verify each claim based on its section
     validation_logs = []
     failed_claims = []
 
     for claim in claims:
         claim_type = claim.get("claim_type", "")
+        section = claim.get("section", "")
 
         if claim_type in ("price", "percentage_change", "target_price", "market_cap", "earnings"):
             log = await _verify_price_claim(claim, claim.get("ticker", ticker))
@@ -217,21 +225,22 @@ async def fact_checker(state: AnalysisState) -> dict:
     # Step 4: Determine result
     all_passed = len(failed_claims) == 0
 
-    # Build correction prompt if there are failures
+    # Build section-aware correction prompt if there are failures
     correction_prompt = ""
     if not all_passed:
         error_lines = []
         for fc in failed_claims:
             c = fc["claim"]
+            section_label = c.get("section", "unknown")
             if fc.get("actual_value") is not None:
                 error_lines.append(
-                    f"- WRONG: \"{c.get('source_sentence', '')}\" — "
+                    f"- [Section: {section_label}] WRONG: \"{c.get('source_sentence', '')}\" — "
                     f"Claimed {c.get('value')}, actual is {fc['actual_value']} "
                     f"(source: {fc['source']}, discrepancy: {fc.get('discrepancy', 'N/A')})"
                 )
             elif fc.get("sources_found", -1) >= 0:
                 error_lines.append(
-                    f"- UNVERIFIED NEWS: \"{c.get('source_sentence', '')}\" — "
+                    f"- [Section: {section_label}] UNVERIFIED NEWS: \"{c.get('source_sentence', '')}\" — "
                     f"Only {fc['sources_found']} source(s) found (need at least 2). "
                     f"Either rephrase or remove this claim."
                 )

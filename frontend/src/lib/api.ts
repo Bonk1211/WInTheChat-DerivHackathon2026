@@ -1,5 +1,7 @@
 // API client for backend communication
 
+import type { NewsEvent } from "./types";
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -134,5 +136,5 @@ export function listUsers() {
 
 // Users
 export function getUserNewsletter(userId: string) {
-  return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);
+  return request<{ events: NewsEvent[] }>(`/api/users/${userId}/newsletter`);
 }
