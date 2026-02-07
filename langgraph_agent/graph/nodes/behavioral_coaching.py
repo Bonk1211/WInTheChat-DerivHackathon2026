@@ -64,6 +64,8 @@ async def behavioral_coaching(state: AnalysisState) -> dict:
                 "event_type": "coaching_warning",
                 "node": "behavioral_coaching",
                 "data": {
+                    "ticker": state["ticker"],
+                    "change_pct": price_data.get("change_pct", 0),
                     "advice": coaching_advice,
                     "revenge_trade_probability": metrics.get("revenge_trade_probability", 0),
                     "win_rate": pattern_summary.get("win_rate", 0),

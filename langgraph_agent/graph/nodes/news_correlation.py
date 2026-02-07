@@ -106,6 +106,8 @@ async def news_correlation(state: AnalysisState) -> dict:
                 "event_type": "node_complete",
                 "node": "news_correlation",
                 "data": {
+                    "ticker": ticker,
+                    "change_pct": price_data.get("change_pct", 0),
                     "article_count": len(articles),
                     "top_article": top_article.get("title", ""),
                     "correlation_score": correlation.get("correlation_score", 0),

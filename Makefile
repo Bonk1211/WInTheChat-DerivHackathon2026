@@ -44,7 +44,7 @@ dev: ## Start all 3 services in parallel
 	@echo "  FastAPI   -> http://localhost:$(PORT_API)"
 	@echo "  Frontend  -> http://localhost:$(PORT_FRONTEND)"
 	@echo ""
-	python scripts/dev_runner.py --mcp-port $(PORT_MCP) --api-port $(PORT_API)
+	$(UV) python scripts/dev_runner.py --mcp-port $(PORT_MCP) --api-port $(PORT_API)
 
 # Database
 .PHONY: seed

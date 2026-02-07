@@ -23,6 +23,11 @@ async def anomaly_detection(state: AnalysisState) -> dict:
         # Override: if manually triggered, always treat as anomaly for demo purposes
         if force_anomaly:
             is_anomaly = True
+        
+        # Override price data if manually provided
+        manual_change_pct = state.get("manual_change_pct")
+        if manual_change_pct is not None:
+            price_data["change_pct"] = manual_change_pct
 
         # Broadcast event if callback available
         callback = state.get("event_callback")

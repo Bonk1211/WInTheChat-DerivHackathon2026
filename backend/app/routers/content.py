@@ -1,19 +1,65 @@
 """Content draft management endpoints for the social media manager."""
 
+import json
+import logging
+import re
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["content"])
 
 # In-memory content store (fallback)
 _drafts: list[dict] = []
 
+CONTENT_WRITER_SYSTEM_PROMPT = (
+    "You are a social media content writer. You help users generate and refine "
+    "social media content based on their preferences or prompt. Write engaging, "
+    "platform-appropriate posts that capture attention. Adapt your tone and style "
+    "based on the selected persona while keeping the content accurate and compelling. "
+    "IMPORTANT: Output ONLY the post text. No JSON, no markdown, no code fences, no labels."
+)
+
+
+def _extract_content(raw: str, platform: str = "x") -> str:
+    """Extract clean post text from raw content that may be JSON or markdown-wrapped."""
+    if not raw:
+        return raw
+    text = raw.strip()
+    # Strip markdown code fences: ```json ... ``` or ``` ... ```
+    text = re.sub(r"^```(?:json)?\s*\n?", "", text)
+    text = re.sub(r"\n?```\s*$", "", text)
+    text = text.strip()
+    # Try to parse as JSON and extract platform-specific field
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            if platform == "x" and parsed.get("x_post"):
+                return parsed["x_post"].strip()
+            if platform == "linkedin" and parsed.get("linkedin_post"):
+                return parsed["linkedin_post"].strip()
+            # Fallback keys
+            for key in ("x_post", "linkedin_post", "content", "text", "post"):
+                if parsed.get(key):
+                    return str(parsed[key]).strip()
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return text
+
 
 class DraftUpdate(BaseModel):
     status: Optional[str] = None  # "approved" or "declined"
     reprompt: Optional[str] = None
     persona: Optional[str] = None
+
+
+class GenerateRequest(BaseModel):
+    prompt: str
+    persona: str = "buffett"
+    platform: str = "x"
+    ticker: str = ""
 
 
 @router.get("/content/drafts")
@@ -54,26 +100,72 @@ async def update_draft(draft_id: str, update: DraftUpdate):
             persona = update.persona or draft.get("persona", "buffett")
             persona_config = PERSONA_PROMPTS.get(persona, PERSONA_PROMPTS["buffett"])
 
+            platform = draft.get("platform", "x")
+            clean_content = _extract_content(draft.get("content", ""), platform)
+
+            # Detect if user only wants to add hashtags (no content editing)
+            reprompt_lower = update.reprompt.lower()
+            wants_hashtags_only = any(kw in reprompt_lower for kw in ["add hashtag", "add more hashtag", "more hashtag", "add tag", "more tag"])
+
             client = get_llm_client()
-            response = await client.chat.completions.create(
-                model=MODEL,
-                messages=[
-                    {"role": "system", "content": persona_config["system"]},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Rewrite the following social media post about {draft.get('ticker', '')}.\n\n"
-                            f"Original post:\n{draft.get('content', '')}\n\n"
-                            f"Manager's instructions: {update.reprompt}\n\n"
-                            f"Platform: {draft.get('platform', 'x')}\n"
-                            f"{'Max 280 characters for X/Twitter.' if draft.get('platform') == 'x' else 'Write 2-3 professional paragraphs for LinkedIn.'}"
-                        ),
-                    },
-                ],
-                max_tokens=400,
-                temperature=0.7,
-            )
-            new_content = response.choices[0].message.content or draft.get("content", "")
+
+            if wants_hashtags_only:
+                # Hashtag-only mode: generate hashtags, append to original content
+                response = await client.chat.completions.create(
+                    model=MODEL,
+                    messages=[
+                        {"role": "system", "content": (
+                            "You are a hashtag generator. Your ONLY job is to generate relevant hashtags. "
+                            "Output ONLY the hashtags, nothing else. No explanations, no text, just hashtags separated by spaces."
+                        )},
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Analyze this social media post and generate 3-5 relevant camelCase hashtags.\n\n"
+                                f"Post:\n{clean_content}\n\n"
+                                f"Ticker: {draft.get('ticker', '')}\n"
+                                f"Platform: {platform}\n\n"
+                                f"Rules:\n"
+                                f"- Combine related words into camelCase hashtags (e.g. #AppleStockRise, #AIEarnings, #TechBullRun)\n"
+                                f"- Summarize key themes, ticker, and sentiment\n"
+                                f"- Output ONLY the hashtags, nothing else"
+                            ),
+                        },
+                    ],
+                    max_tokens=200,
+                    temperature=0.7,
+                )
+                hashtags = (response.choices[0].message.content or "").strip()
+                # Ensure hashtags start with #
+                if hashtags and not hashtags.startswith("#"):
+                    hashtags = "# " + hashtags
+                # Preserve original content, append hashtags at bottom
+                new_content = f"{clean_content}\n\n{hashtags}"
+            else:
+                # Normal rewrite mode
+                response = await client.chat.completions.create(
+                    model=MODEL,
+                    messages=[
+                        {"role": "system", "content": CONTENT_WRITER_SYSTEM_PROMPT},
+                        {"role": "system", "content": persona_config["system"]},
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Rewrite the following social media post about {draft.get('ticker', '')}.\n\n"
+                                f"Original post:\n{clean_content}\n\n"
+                                f"Manager's instructions: {update.reprompt}\n\n"
+                                f"Platform: {platform}\n"
+                                f"{'Max 280 characters for X/Twitter.' if platform == 'x' else 'Write 2-3 professional paragraphs for LinkedIn.'}\n"
+                                f"Output ONLY the final post text. No JSON, no markdown formatting."
+                            ),
+                        },
+                    ],
+                    max_tokens=1024,
+                    temperature=0.7,
+                )
+                raw_response = response.choices[0].message.content or ""
+                new_content = _extract_content(raw_response, platform) if raw_response else draft.get("content", "")
+            logger.info("Reprompt for %s: instruction=%r -> %d chars", draft_id, update.reprompt, len(new_content))
 
             # Update in Supabase
             resp = (
@@ -84,12 +176,8 @@ async def update_draft(draft_id: str, update: DraftUpdate):
             )
             return {"draft": resp.data[0] if resp.data else {"id": draft_id, "content": new_content}}
         except Exception as e:
-            # Fallback: try in-memory
-            for d in _drafts:
-                if d.get("id") == draft_id:
-                    d["content"] = f"[Reprompted: {update.reprompt}] {d.get('content', '')}"
-                    return {"draft": d}
-            return {"error": str(e)}
+            logger.error("Reprompt failed for draft %s: %s", draft_id, e, exc_info=True)
+            return {"error": str(e), "draft": {"id": draft_id}}
 
     # Handle status update (approve/decline)
     if update.status:
@@ -108,3 +196,44 @@ async def update_draft(draft_id: str, update: DraftUpdate):
                     return {"draft": d}
 
     return {"draft": {"id": draft_id}}
+
+
+@router.post("/content/generate")
+async def generate_content(req: GenerateRequest):
+    """Generate fresh social media content from a freeform prompt."""
+    try:
+        from backend.app.services.llm import get_llm_client, MODEL
+        from langgraph_agent.graph.prompts.personas import PERSONA_PROMPTS
+
+        persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["buffett"])
+        platform_hint = (
+            "Max 280 characters for X/Twitter."
+            if req.platform == "x"
+            else "Write 2-3 professional paragraphs for LinkedIn."
+        )
+
+        client = get_llm_client()
+        response = await client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": CONTENT_WRITER_SYSTEM_PROMPT},
+                {"role": "system", "content": persona_config["system"]},
+                {
+                    "role": "user",
+                    "content": (
+                        f"{req.prompt}\n\n"
+                        f"{'Ticker: ' + req.ticker + chr(10) if req.ticker else ''}"
+                        f"Platform: {req.platform}\n"
+                        f"{platform_hint}"
+                    ),
+                },
+            ],
+            max_tokens=1024,
+            temperature=0.7,
+        )
+        raw = response.choices[0].message.content or ""
+        content = _extract_content(raw, req.platform)
+        return {"content": content, "persona": req.persona, "platform": req.platform}
+    except Exception as e:
+        logger.error("Content generation failed: %s", e, exc_info=True)
+        return {"error": str(e)}

@@ -115,6 +115,8 @@ async def content_generator(state: AnalysisState) -> dict:
                 "event_type": "content_ready",
                 "node": "content_generator",
                 "data": {
+                    "ticker": ticker,
+                    "change_pct": price_data.get("change_pct", 0),
                     "draft_count": len(drafts),
                     "personas": personas_to_generate,
                     "platforms": ["x", "linkedin"],

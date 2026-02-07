@@ -73,8 +73,16 @@ export function sendTestChat(messages: { role: string; content: string }[], user
     body: JSON.stringify({ messages, user_id: userId || "demo-user" }),
   });
 }
+// Caption Generation
+export function generateCaption(data: { prompt: string; persona?: string; platform?: string; ticker?: string }) {
+  return request<{ content: string; persona: string; platform: string }>("/api/content/generate", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 // Image Generation
-export function generateImage(data: { ticker: string; content: string; platform?: string }) {
+export function generateImage(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }) {
   return request<{ image_url: string }>("/api/generate-image", {
     method: "POST",
     body: JSON.stringify(data),
