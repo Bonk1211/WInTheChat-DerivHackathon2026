@@ -254,6 +254,7 @@ async def run_analysis_with_event(
             "coaching_advice": result.get("coaching_advice", ""),
             "draft_count": len(saved_drafts),
             "newsletter_count": len(saved_newsletters),
+            "content_drafts": saved_drafts,
         },
     })
 

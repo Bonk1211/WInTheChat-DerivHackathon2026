@@ -9,7 +9,6 @@ const personas = [
   { key: "buffett", label: "Buffett", color: "bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/30" },
   { key: "trump", label: "Trump", color: "bg-orange-500/10 text-orange-400 border-orange-500/30" },
   { key: "burry", label: "Burry", color: "bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]/30" },
-  { key: "all", label: "All", color: "bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/30" },
 ];
 
 export default function PersonaSelector({ value, onChange }: Props) {

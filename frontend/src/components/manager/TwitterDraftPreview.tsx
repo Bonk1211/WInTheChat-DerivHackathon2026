@@ -1,11 +1,21 @@
 "use client";
 
+import { ReactNode } from "react";
+
 interface Props {
     ticker: string;
     changePct: number;
     content: string;
     hashtags?: string[];
     imageUrl?: string;
+}
+
+function renderContentWithHashtags(text: string, color: string): ReactNode[] {
+    return text.split(/(#\w+)/g).map((part, i) =>
+        /^#\w+/.test(part)
+            ? <span key={i} className="font-bold" style={{ color }}>{part}</span>
+            : part
+    );
 }
 
 export default function TwitterDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl }: Props) {
@@ -42,11 +52,11 @@ export default function TwitterDraftPreview({ ticker, changePct, content, hashta
                         {/* Tweet Content */}
                         <div className="mt-1">
                             <p className="text-[15px] leading-5 text-white whitespace-pre-wrap break-words">
-                                {content}
+                                {renderContentWithHashtags(content, "#1d9bf0")}
                                 {hashtags.length > 0 && (
                                     <>
                                         {"\n\n"}
-                                        <span className="text-[#1d9bf0]">{hashtags.map(h => `#${h}`).join(" ")}</span>
+                                        <span className="text-[#1d9bf0] font-bold">{hashtags.map(h => `#${h}`).join(" ")}</span>
                                     </>
                                 )}
                             </p>

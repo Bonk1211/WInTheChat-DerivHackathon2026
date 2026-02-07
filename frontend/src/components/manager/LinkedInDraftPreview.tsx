@@ -1,11 +1,21 @@
 "use client";
 
+import { ReactNode } from "react";
+
 interface Props {
     ticker: string;
     changePct: number;
     content: string;
     hashtags?: string[];
     imageUrl?: string;
+}
+
+function renderContentWithHashtags(text: string, color: string): ReactNode[] {
+    return text.split(/(#\w+)/g).map((part, i) =>
+        /^#\w+/.test(part)
+            ? <span key={i} className="font-bold hover:underline cursor-pointer" style={{ color }}>{part}</span>
+            : part
+    );
 }
 
 export default function LinkedInDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl }: Props) {
@@ -53,11 +63,11 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
             {/* Content */}
             <div className="px-4 pt-3">
                 <p className="text-[14px] leading-[20px] text-[#000000e6] whitespace-pre-wrap">
-                    {content}
+                    {renderContentWithHashtags(content, "#0a66c2")}
                     {hashtags.length > 0 && (
                         <>
                             {"\n\n"}
-                            <span className="text-[#0a66c2] hover:underline cursor-pointer">{hashtags.map(h => `#${h}`).join(" ")}</span>
+                            <span className="text-[#0a66c2] font-bold hover:underline cursor-pointer">{hashtags.map(h => `#${h}`).join(" ")}</span>
                         </>
                     )}
                 </p>

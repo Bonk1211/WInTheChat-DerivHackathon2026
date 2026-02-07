@@ -18,10 +18,11 @@ interface Draft {
 
 interface Props {
     draft: Draft | null;
+    hashtags?: string[];
     loading: boolean;
 }
 
-export default function LivePreview({ draft, loading }: Props) {
+export default function LivePreview({ draft, hashtags = [], loading }: Props) {
     const [previewPlatform, setPreviewPlatform] = useState<"twitter" | "linkedin">("twitter");
 
     if (loading) {
@@ -108,7 +109,7 @@ export default function LivePreview({ draft, loading }: Props) {
                                 ticker={draft.ticker}
                                 changePct={5.2}
                                 content={draft.content}
-                                hashtags={["StockMarket", "Trading", "AI", "Earnings"]}
+                                hashtags={hashtags}
                                 imageUrl={draft.imageUrl}
                             />
                         ) : (
@@ -116,7 +117,7 @@ export default function LivePreview({ draft, loading }: Props) {
                                 ticker={draft.ticker}
                                 changePct={5.2}
                                 content={draft.content}
-                                hashtags={["StockMarket", "Trading", "AI", "Earnings"]}
+                                hashtags={hashtags}
                                 imageUrl={draft.imageUrl}
                             />
                         )}

@@ -7,35 +7,8 @@ interface Props {
   pastEvents?: Array<Record<string, any>>;
   onEventSelect?: (eventId: string) => void;
   selectedEventId?: string | null;
+  loading?: boolean;
 }
-
-// Demo events for when no real events exist
-const demoEvents = [
-  {
-    ticker: "NVDA",
-    changePct: 5.2,
-    headline: "Q3 Earnings Beat Expectations",
-    description: "Revenue soars 206% year-over-year driven by data center demand...",
-    time: "2m ago",
-    isActive: true,
-  },
-  {
-    ticker: "TSLA",
-    changePct: -2.1,
-    headline: "Production Halt Rumors",
-    description: "Sources indicate temporary suspension at Berlin Gigafactory due to supply...",
-    time: "15m ago",
-    isActive: false,
-  },
-  {
-    ticker: "BTC",
-    changePct: 1.4,
-    headline: "ETF Inflows Break Record",
-    description: "BlackRock's IBIT sees massive daily inflow as institutional interest peaks...",
-    time: "42m ago",
-    isActive: false,
-  },
-];
 
 function formatTimeAgo(dateStr: string): string {
   const now = new Date();
@@ -59,7 +32,7 @@ function statusBadge(status: string) {
   return colors[status] || "bg-gray-500/10 text-gray-400";
 }
 
-export default function EventFeed({ events, pastEvents = [], onEventSelect, selectedEventId }: Props) {
+export default function EventFeed({ events, pastEvents = [], onEventSelect, selectedEventId, loading }: Props) {
   const hasRealEvents = events.length > 0;
   const hasPastEvents = pastEvents.length > 0;
 
@@ -79,8 +52,24 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
       {/* Events List */}
       <div className="overflow-y-auto p-2 space-y-2 flex-1">
         {/* Real-time WebSocket events */}
-        {hasRealEvents && (
-          [...events].reverse().map((event, i) => {
+        {hasRealEvents && (() => {
+          const relevantEvents = events.filter(e =>
+            e.event_type === 'analysis_started' ||
+            e.event_type === 'analysis_complete'
+          );
+
+          const uniqueEvents: typeof relevantEvents = [];
+          const seenKeys = new Set<string>();
+
+          relevantEvents.forEach(e => {
+            const key = `${e.task_id}-${e.event_type}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              uniqueEvents.push(e);
+            }
+          });
+
+          return [...uniqueEvents].reverse().map((event, i) => {
             const data = event.data || {};
             const ticker = String(data.ticker || "");
             const changePct = Number(data.change_pct || 0);
@@ -100,8 +89,8 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                     {changePct !== 0 && (
                       <span
                         className={`text-xs px-1.5 py-0.5 rounded font-medium ${isPositive
-                            ? "bg-[var(--success)]/10 text-[var(--success)]"
-                            : "bg-[var(--danger)]/10 text-[var(--danger)]"
+                          ? "bg-[var(--success)]/10 text-[var(--success)]"
+                          : "bg-[var(--danger)]/10 text-[var(--danger)]"
                           }`}
                       >
                         {isPositive ? "+" : ""}{changePct.toFixed(1)}%
@@ -123,10 +112,10 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                 )}
               </div>
             );
-          })
-        )}
+          });
+        })()}
 
-        {/* Past events from Supabase */}
+        {/* Past events from API */}
         {hasPastEvents && (
           pastEvents.map((event, i) => {
             const changePct = Number(event.change_pct || 0);
@@ -141,21 +130,20 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
               <div
                 key={event.id || `past-${i}`}
                 onClick={() => onEventSelect?.(event.id)}
-                className={`group p-4 rounded-lg bg-[var(--background)] border shadow-[var(--shadow-xs)] cursor-pointer hover:bg-[var(--background-secondary)] transition-all ${
-                  selectedEventId === event.id
-                    ? "border-[var(--primary)] bg-[var(--primary)]/5"
-                    : event.status === "processing"
+                className={`group p-4 rounded-lg bg-[var(--background)] border shadow-[var(--shadow-xs)] cursor-pointer hover:bg-[var(--background-secondary)] transition-all ${selectedEventId === event.id
+                  ? "border-[var(--primary)] bg-[var(--primary)]/5"
+                  : event.status === "processing"
                     ? "border-blue-500/30"
                     : "border-[var(--card-border)] hover:border-[var(--text-muted)]"
-                }`}
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-lg text-[var(--foreground)]">{event.ticker}</span>
                     <span
                       className={`text-xs px-1.5 py-0.5 rounded font-medium ${isPositive
-                          ? "bg-[var(--success)]/10 text-[var(--success)]"
-                          : "bg-[var(--danger)]/10 text-[var(--danger)]"
+                        ? "bg-[var(--success)]/10 text-[var(--success)]"
+                        : "bg-[var(--danger)]/10 text-[var(--danger)]"
                         }`}
                     >
                       {isPositive ? "+" : ""}{changePct.toFixed(1)}%
@@ -174,7 +162,7 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                 {event.status === "completed" && (
                   <div className="mt-2 flex items-center gap-2">
                     <span className="text-xs text-[var(--text-muted)] bg-[var(--background-tertiary)] px-2 py-0.5 rounded">
-                      📝 Click to view drafts
+                      Click to view drafts
                     </span>
                   </div>
                 )}
@@ -183,48 +171,23 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
           })
         )}
 
-        {/* Demo events when no real or past events */}
-        {!hasRealEvents && !hasPastEvents && (
-          demoEvents.map((event, i) => (
-            <div
-              key={i}
-              className={`group p-4 rounded-lg bg-[var(--background)] border shadow-[var(--shadow-xs)] cursor-pointer hover:bg-[var(--background-secondary)] transition-all relative overflow-hidden ${event.isActive
-                  ? "border-[var(--primary)]/50"
-                  : "border-[var(--card-border)] hover:border-[var(--text-muted)]"
-                }`}
-            >
-              {event.isActive && (
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-[var(--primary)]" />
-              )}
+        {/* Loading state */}
+        {loading && (
+          <div className="flex items-center justify-center py-8">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+            <span className="ml-2 text-sm text-[var(--text-muted)]">Loading events...</span>
+          </div>
+        )}
 
-              <div className="flex justify-between items-start mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-lg text-[var(--foreground)]">{event.ticker}</span>
-                  <span
-                    className={`text-xs px-1.5 py-0.5 rounded font-medium ${event.changePct >= 0
-                        ? "bg-[var(--success)]/10 text-[var(--success)]"
-                        : "bg-[var(--danger)]/10 text-[var(--danger)]"
-                      }`}
-                  >
-                    {event.changePct >= 0 ? "+" : ""}{event.changePct}%
-                  </span>
-                </div>
-                <span className="text-xs text-[var(--text-muted)]">{event.time}</span>
-              </div>
-              <p className="text-sm text-[var(--text-secondary)] font-medium mb-1">
-                {event.headline}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] line-clamp-1">{event.description}</p>
-
-              {event.isActive && (
-                <div className="mt-3 flex justify-end opacity-100 lg:opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button className="text-xs font-medium text-[var(--primary)] hover:text-white hover:bg-[var(--primary)] px-3 py-1 rounded-md transition-colors border border-[var(--primary)]/30">
-                    View Insights
-                  </button>
-                </div>
-              )}
-            </div>
-          ))
+        {/* Empty state */}
+        {!hasRealEvents && !hasPastEvents && !loading && (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <span className="text-3xl mb-3">⚡</span>
+            <p className="text-sm font-medium text-[var(--text-secondary)] mb-1">No events yet</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Click <span className="text-[var(--primary)] font-medium">Fetch Event</span> to trigger an analysis
+            </p>
+          </div>
         )}
       </div>
     </div>

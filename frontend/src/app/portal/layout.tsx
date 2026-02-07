@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import UserSwitcher from "@/components/auth/UserSwitcher";
+import PillNav from "@/components/PillNav/PillNav";
 
 export default function PortalLayout({
   children,
@@ -24,7 +25,6 @@ export default function PortalLayout({
   }, [router]);
 
   const isUser = pathname.startsWith("/portal/user");
-  const isManager = pathname.startsWith("/portal/manager");
 
   // Show spinner while checking auth
   if (authed === null) {
@@ -34,6 +34,18 @@ export default function PortalLayout({
       </div>
     );
   }
+
+  const portalItems = [
+    { label: "User Portal", href: "/portal/user" },
+    { label: "Manager Portal", href: "/portal/manager" },
+  ];
+
+  const userSubNavItems = [
+    { label: "Terminal", href: "/portal/user", exact: true },
+    { label: "Coach", href: "/portal/user/chat" },
+    { label: "Newsletter", href: "/portal/user/newsletter" },
+    { label: "Profile", href: "/portal/user/profile" },
+  ];
 
   return (
     <div className="min-h-screen">
@@ -45,58 +57,27 @@ export default function PortalLayout({
             W<span className="gradient-text">In</span>TheChat
           </Link>
 
-          {/* Portal toggle */}
-          <div className="flex gap-1 rounded-lg bg-[var(--background)] p-1">
-            <Link
-              href="/portal/user"
-              className={`rounded-md px-5 py-2 text-sm font-medium transition-all ${
-                isUser
-                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              User Portal
-            </Link>
-            <Link
-              href="/portal/manager"
-              className={`rounded-md px-5 py-2 text-sm font-medium transition-all ${
-                isManager
-                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              Manager Portal
-            </Link>
-          </div>
+          {/* Portal toggle - PillNav */}
+          <PillNav
+            items={portalItems}
+            baseColor="#FF444F"
+            pillColor="#1A1A1A"
+            hoveredPillTextColor="#FFFFFF"
+            pillTextColor="#FFFFFF"
+            initialLoadAnimation={false}
+          />
 
           {/* Right: Sub-nav + Avatar */}
           <div className="flex items-center gap-4">
             {isUser && (
-              <div className="flex gap-1 rounded-lg bg-[var(--background-secondary)] p-1">
-                {[
-                  { href: "/portal/user", label: "Terminal", exact: true },
-                  { href: "/portal/user/chat", label: "Coach" },
-                  { href: "/portal/user/newsletter", label: "Newsletter" },
-                  { href: "/portal/user/profile", label: "Profile" },
-                ].map((item) => {
-                  const active = item.exact
-                    ? pathname === item.href
-                    : pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`rounded-md px-4 py-1.5 text-sm font-medium transition-all ${
-                        active
-                          ? "bg-[var(--background-tertiary)] text-white"
-                          : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-                      }`}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
+              <PillNav
+                items={userSubNavItems}
+                baseColor="#1A1A1A"
+                pillColor="#242424"
+                hoveredPillTextColor="#FFFFFF"
+                pillTextColor="#AAAAAA"
+                initialLoadAnimation={false}
+              />
             )}
 
             {/* User switcher */}
