@@ -9,6 +9,7 @@ mcp = fastmcp.FastMCP("WInTheChat Tools")
 from fastmcp_server.tools.price_data import get_price_data
 from fastmcp_server.tools.user_patterns import query_user_patterns
 from fastmcp_server.tools.correlation import verify_correlation
+from fastmcp_server.tools.news_search import search_market_moving_news
 from fastmcp_server.tools.alpha_vantage import get_news_sentiment, get_alpha_stock_quote
 from fastmcp_server.tools.finnhub_data import get_finnhub_quote, get_crypto_candles
 from fastmcp_server.tools.mediastack_news import search_mediastack_news
@@ -16,6 +17,7 @@ from fastmcp_server.tools.mediastack_news import search_mediastack_news
 mcp.tool()(get_price_data)
 mcp.tool()(query_user_patterns)
 mcp.tool()(verify_correlation)
+mcp.tool()(search_market_moving_news)
 mcp.tool()(get_news_sentiment)
 mcp.tool()(get_alpha_stock_quote)
 mcp.tool()(get_finnhub_quote)

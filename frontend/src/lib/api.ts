@@ -80,6 +80,38 @@ export function generateImage(data: { ticker: string; content: string; platform?
   });
 }
 
+// Events
+export function triggerEvent(data: {
+  ticker: string;
+  event_type: string;
+  change_pct: number;
+  timeframe?: string;
+  threshold?: number;
+  price_at_trigger?: number;
+}, userId: string = "demo-user", persona: string = "buffett") {
+  return request<{ event_id: string; task_id: string; status: string }>(
+    `/api/events/trigger?user_id=${userId}&persona=${persona}`,
+    { method: "POST", body: JSON.stringify(data) }
+  );
+}
+
+export function getEvents(params?: { status?: string; ticker?: string; limit?: number }) {
+  const query = new URLSearchParams();
+  if (params?.status) query.set("status", params.status);
+  if (params?.ticker) query.set("ticker", params.ticker);
+  if (params?.limit) query.set("limit", String(params.limit));
+  const qs = query.toString();
+  return request<{ events: Array<Record<string, unknown>> }>(`/api/events${qs ? `?${qs}` : ""}`);
+}
+
+export function getEventDetail(eventId: string) {
+  return request<{
+    event: Record<string, unknown>;
+    content_drafts: Array<Record<string, unknown>>;
+    newsletters: Array<Record<string, unknown>>;
+  }>(`/api/events/${eventId}`);
+}
+
 // Users
 export function getUserNewsletter(userId: string) {
   return request<{ events: Array<Record<string, unknown>> }>(`/api/users/${userId}/newsletter`);

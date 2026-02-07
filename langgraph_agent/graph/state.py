@@ -28,6 +28,7 @@ class AnalysisState(TypedDict, total=False):
     should_continue: bool
     error: str | None
     task_id: str
+    force_anomaly: bool  # Force anomaly detection for manual event triggers
 
     # Event callback for WebSocket broadcasting
     event_callback: Any

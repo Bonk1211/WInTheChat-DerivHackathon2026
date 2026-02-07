@@ -6,13 +6,14 @@ import ContentDraftsPanel from "@/components/manager/ContentDraftsPanel";
 import PersonaSelector from "@/components/manager/PersonaSelector";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
+import { getEvents, getContentDrafts } from "@/lib/api";
 
 // Hardcoded draft matching the design screenshot
 const HARDCODED_DRAFT = {
   id: "demo-draft-1",
   ticker: "NVDA",
   platform: "x",
-  persona: "buffett", // Using buffett generic style or we can add a specific one
+  persona: "buffett",
   content: `🚀 #NVDA is crushing it again! The AI revolution is here to stay.
 Revenue is up 206% YoY. The data center demand is absolutely parabolic. If you were waiting for a pullback, the market has other plans. 📈
 Is this the top or just the beginning? Let us know below! 👇
@@ -22,26 +23,70 @@ Is this the top or just the beginning? Let us know below! 👇
   correlation_score: 0.95,
 };
 
+const EVENT_TYPE_OPTIONS = [
+  { value: "price_drop", label: "Price Drop" },
+  { value: "price_spike", label: "Price Spike" },
+  { value: "volume_surge", label: "Volume Surge" },
+];
+
+const TIMEFRAME_OPTIONS = ["2h", "4h", "1d", "1w"];
+
 export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
   const [persona, setPersona] = useState("buffett");
-  // Initialize with hardcoded draft
-  const [drafts, setDrafts] = useState<Array<Record<string, any>>>([HARDCODED_DRAFT]);
+  const [eventType, setEventType] = useState("price_drop");
+  const [changePct, setChangePct] = useState("-12.5");
+  const [timeframe, setTimeframe] = useState("2h");
+  const [drafts, setDrafts] = useState<any[]>([]);
+  const [pastEvents, setPastEvents] = useState<Array<Record<string, any>>>([]);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [loadingDrafts, setLoadingDrafts] = useState(false);
 
-  // Use connected state for the status indicator
-  const { connected } = useWebSocket();
-  const { runAnalysis, loading: analysisLoading, error: analysisError } = useAnalysis();
+  const { connected, events: wsEvents } = useWebSocket();
+  const { runEventTrigger, loading: analysisLoading, error: analysisError } = useAnalysis();
+
+  // Load past events and drafts on mount
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const { events } = await getEvents({ limit: 20 });
+      setPastEvents(events);
+
+      // Load all pending drafts
+      const { drafts: allDrafts } = await getContentDrafts("pending");
+      setDrafts(allDrafts);
+    } catch (err) {
+      console.error("Failed to load data:", err);
+    }
+  };
+
+  // Refresh when analysis completes
+  useEffect(() => {
+    const completeEvents = wsEvents.filter((e) => e.event_type === "analysis_complete");
+    if (completeEvents.length > 0) {
+      loadData();
+    }
+  }, [wsEvents]);
 
   const handleRunAnalysis = async () => {
     try {
-      await runAnalysis(ticker, "demo-user", persona);
+      await runEventTrigger(
+        {
+          ticker,
+          event_type: eventType,
+          change_pct: parseFloat(changePct) || -10,
+          timeframe,
+        },
+        "demo-user",
+        persona
+      );
     } catch {
       // Error handled by hook
     }
   };
-
-  // Force empty events array to trigger EventFeed's demo mode which matches the screenshot
-  const displayEvents: any[] = [];
 
   return (
     <div className="space-y-6 h-[calc(100vh-8rem)]">
@@ -79,6 +124,52 @@ export default function ManagerPortal() {
             </span>
           </div>
 
+          {/* Event Type selector */}
+          <div className="relative">
+            <select
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
+              className="appearance-none bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] pl-3 pr-10 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none cursor-pointer hover:border-[var(--text-muted)] transition-colors w-32"
+            >
+              {EVENT_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-sm">
+              ▼
+            </span>
+          </div>
+
+          {/* Change % input */}
+          <input
+            type="number"
+            value={changePct}
+            onChange={(e) => setChangePct(e.target.value)}
+            placeholder="Change %"
+            step="0.1"
+            className="bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] px-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          />
+
+          {/* Timeframe selector */}
+          <div className="relative">
+            <select
+              value={timeframe}
+              onChange={(e) => setTimeframe(e.target.value)}
+              className="appearance-none bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)] pl-3 pr-10 py-2 rounded-lg text-sm focus:ring-2 focus:ring-[var(--primary)] focus:border-transparent outline-none cursor-pointer hover:border-[var(--text-muted)] transition-colors w-20"
+            >
+              {TIMEFRAME_OPTIONS.map((tf) => (
+                <option key={tf} value={tf}>
+                  {tf}
+                </option>
+              ))}
+            </select>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none text-sm">
+              ▼
+            </span>
+          </div>
+
           {/* Persona selector */}
           <PersonaSelector value={persona} onChange={setPersona} />
 
@@ -91,8 +182,8 @@ export default function ManagerPortal() {
             disabled={analysisLoading}
             className="bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-5 py-2 rounded-lg text-sm font-medium shadow-[var(--shadow-primary)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:shadow-none"
           >
-            <span>✨</span>
-            {analysisLoading ? "Running..." : "Run Full Analysis"}
+            <span>⚡</span>
+            {analysisLoading ? "Triggering..." : "Trigger Event"}
           </button>
         </div>
       </div>
@@ -107,17 +198,33 @@ export default function ManagerPortal() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100%-6rem)]">
         {/* Left: Event Feed */}
         <div className="lg:col-span-4 flex flex-col">
-          <EventFeed events={displayEvents} />
+          <EventFeed
+            events={wsEvents}
+            pastEvents={pastEvents}
+            onEventSelect={(eventId) => {
+              setSelectedEventId(eventId);
+              // Load drafts for this event
+              setLoadingDrafts(true);
+              getContentDrafts("pending")
+                .then(({ drafts: allDrafts }) => {
+                  // Filter drafts by event_id - ONLY show drafts for this specific event
+                  const eventDrafts = allDrafts.filter((d: any) => d.event_id === eventId);
+                  console.log(`Event ${eventId}: Found ${eventDrafts.length} drafts`);
+                  setDrafts(eventDrafts);
+                })
+                .catch(() => setDrafts([]))
+                .finally(() => setLoadingDrafts(false));
+            }}
+            selectedEventId={selectedEventId}
+          />
         </div>
 
         {/* Right: Content Drafts Panel */}
         <div className="lg:col-span-8 flex flex-col">
           <ContentDraftsPanel
             drafts={drafts}
-            loading={false}
-            onUpdated={() => {
-              // Optional: reload logic if we wanted to reset the demo
-            }}
+            loading={loadingDrafts}
+            onUpdated={loadData}
           />
         </div>
       </div>
