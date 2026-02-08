@@ -70,9 +70,10 @@ IMPORTANT: Always provide all required arguments. Never call a tool with empty a
 - **Data**: Use bullet points for lists and MUST use markdown tables for periodic price comparisons or complex data.
 - **Tickers/Tools**: Wrap tickers and tool names in backticks, e.g., `AAPL` or `get_crypto_candles`.
 - **Citations**: 
-    - Text citations MUST be clickable links: `[[1]](url)`, `[[2]](url)`.
+    - Text citations MUST be standard Markdown links with brackets: `[[1]](url)`, `[[2]](url)`.
     - At the VERY BOTTOM, add a section `### Sources`.
-    - List format: `1. [[1]](url) Article Title - Source`
+    - You MUST display sources as a numbered list, one per line:
+      1. [[1]](url) Article Title - Source
 - **Verdict**: Always end with a clearly labeled "### Summary" or "### Recommendation" section.
 - **Aesthetics**: Use bold text for emphasis but keep the tone professional and analytical.
 """
@@ -185,6 +186,20 @@ async def test_chat(req: ChatRequest) -> ChatResponse:
         ] + req.messages
 
         for iteration in range(MAX_TOOL_ITERATIONS):
+            # Reinforce citation instruction if we have fresh tool outputs
+            if messages and messages[-1].get("role") == "tool":
+                messages.append({
+                    "role": "user",
+                    "content": """Based on the tool outputs above, answer the user's question.
+CRITICAL FORMATTING RULES:
+1. Inline citations MUST be standard markdown links with brackets inside the text: `[[1]](http://url)`. NEVER output plain `[[1]]` without the URL.
+2. CITATION NUMBERING MUST BE SEQUENTIAL (1, 2, 3...). The first source used is `[1]`, the second is `[2]`. Do NOT use original source indices (like [7])—renumber them.
+3. The `### Sources` section MUST be a strictly numbered list using the format: `1. [[1]](url) Title - Source`:
+   1. [[1]](http://url) Article Title - Source Name
+   2. [[2]](http://url) Article Title - Source Name
+Follow this EXACTLY."""
+                })
+
             response = await llm.chat.completions.create(
                 model=MODEL,
                 messages=messages,
