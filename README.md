@@ -1,175 +1,599 @@
-# Intelligent Trading Analyst (WInTheChat)
+# WInTheChat - Intelligent Trading Analyst
 
 > **"Precision in every trade. Intelligence in every decision."**
 
-## 🚀 The Mission
-
-**WInTheChat** is an institutional-grade AI trading assistant architected to bridge the information asymmetry gap between retail and professional traders. We address the **disconnected intelligence** problem: while execution platforms are abundant, actionable intelligence remains fragmented.
-
-We synthesize **Real-time Market Data**, **Behavioral Analytics**, and **Automated Fact-Checking** into a unified, agentic experience. This isn't just a chatbot; it's a tireless, unbiased analyst that monitors market structure, cross-references news, and audits your psychological state.
+An institutional-grade AI trading assistant that combines real-time market analysis, behavioral coaching, and automated fact-checking to help retail traders make informed decisions.
 
 ---
 
-## 🧠 The Core Problem
+## 🎯 The Problem
 
-Retail traders operate under a "Triple Threat" disadvantage:
-1.  **Information Asymmetry:** Breaking news is often priced in before a retail trader reads the headline.
-2.  **Cognitive Bias:** Emotional decision-making (FOMO, revenge trading) erodes edges that technical analysis creates.
-3.  **Verification Gap:** In an era of AI-generated content, verifying the veracity of "market-moving" news is computationally expensive for a human.
+Retail traders face a "Triple Threat" disadvantage:
 
-**Our Solution:** An **Agentic AI System** that doesn't just predict price, but *validates* causality. It explains market dynamics with cited sources, monitors your behavioral patterns, and helps you communicate sophisticated insights to your network.
+1. **Information Asymmetry**: Breaking news is priced in before retail traders can react
+2. **Cognitive Bias**: Emotional decisions (FOMO, revenge trading) destroy carefully planned strategies
+3. **Verification Gap**: Distinguishing real market-moving news from noise is computationally expensive
+
+## 💡 Our Solution
+
+An **AI-Powered Event-Driven System** that:
+- Detects statistical price anomalies in real-time
+- Correlates news events with price movements
+- Fact-checks all claims against multiple independent sources
+- Provides personalized behavioral coaching based on your trading patterns
+- Generates verified, ready-to-share market analysis content
+- Remembers past conversations for contextual, personalized advice
 
 ---
 
 ## 🏗️ System Architecture
 
-Our platform utilizes an event-driven microservices architecture, leveraging the **Model Context Protocol (MCP)** for standardized tool orchestration and **LangGraph** for cyclical, stateful agentic reasoning.
+### High-Level Overview
 
 ```mermaid
-graph TD
-    User[User / Trader] -->|Secure Auth| Frontend[Next.js Frontend]
-    Frontend -->|REST / WebSocket| Gateway[FastAPI Backend]
-    
-    subgraph "Infrastructure & Persistence"
-        Gateway -->|Auth & User Data| Supabase[Supabase Auth/DB]
-    end
-
-    Gateway -->|Orchestrates| Agent[LangGraph Agent]
-    
-    subgraph "Cognitive Engine (LangGraph)"
-        Agent -->|State Management| Graph[StateGraph]
-        Graph --> NodeA[Market Scanner]
-        NodeA -->|Trigger| NodeB[News Correlation]
-        NodeB -->|Context| NodeC[Fact Checker]
-        NodeC -->|Validation| NodeD[Behavioral Coach]
-        NodeD -->|Insight| NodeE[Response Generator]
+flowchart TB
+    subgraph Frontend[Frontend - Next.js 15]
+        UserPortal[User Portal:<br/>Terminal, Chat, Newsletter]
+        ManagerPortal[Manager Portal:<br/>Events, Content Review]
     end
     
-    subgraph "Tooling Layer (FastMCP)"
-        Agent -->|MCP Protocol| MCPServer[FastMCP Server]
-        MCPServer -->|Equities| AlphaVantage[Alpha Vantage API]
-        MCPServer -->|Global News| Mediastack[Mediastack API]
-        MCPServer -->|Crypto/Forex| Finnhub[Finnhub API]
-        MCPServer -->|Historical Data| YFinance[Yahoo Finance]
+    subgraph Backend[API Gateway - FastAPI]
+        REST[REST Endpoints<br/>10+ Routers]
+        WS[WebSocket Manager<br/>Real-time Events]
+        BG[Background Tasks]
     end
+    
+    subgraph AI[LangGraph AI Pipeline]
+        NodeA[Node A: Anomaly Detection]
+        NodeB[Node B: News Correlation]
+        NodeC[Node C: Behavioral Coaching]
+        NodeD[Node D: Content Generator]
+        NodeE[Node E: Fact Checker]
+        
+        NodeA --> NodeB --> NodeC --> NodeD --> NodeE
+        NodeE -.->|retry if failed| NodeD
+    end
+    
+    subgraph Tools[FastMCP Tool Server]
+        MarketData[Market Data Tools<br/>Finnhub, Alpha Vantage, yfinance]
+        NewsTools[News Tools<br/>NewsData.io, MediaStack]
+        UserData[User Pattern Analysis]
+    end
+    
+    subgraph Data[Supabase Database]
+        Tables[8 Tables:<br/>users, trades, metrics,<br/>events, newsletters, drafts]
+    end
+    
+    subgraph External[External AI Services]
+        Gemini[Gemini 2.0 Flash]
+        GeminiImage[Gemini 3 Pro Image]
+        Mem0[Mem0 Memory Platform]
+        Tavily[Tavily Search]
+    end
+    
+    Frontend <-->|REST + WebSocket| Backend
+    Backend --> BG --> AI
+    AI <-->|MCP Protocol| Tools
+    AI --> Gemini
+    AI --> Mem0
+    NodeE --> Tavily
+    Backend --> GeminiImage
+    Backend --> Data
+    Tools --> Data
+    Tools --> MarketData
+    Tools --> NewsTools
 ```
 
-### Key Architectural Components
+### The 5-Node AI Pipeline
 
-1.  **Orchestrator (FastAPI Backend)**: The central nervous system handling high-throughput requests. Features include:
-    *   **JWT Authentication**: Secure user session management via Supabase.
-    *   **WebSocket Streaming**: Real-time push notifications for market alerts.
-    *   **Asynchronous Processing**: Python `asyncio` for non-blocking I/O operations.
+Our LangGraph pipeline processes market events through 5 specialized nodes with a fact-checking retry loop:
 
-2.  **Cognitive Engine (LangGraph)**: A sophisticated, cyclic agent workflow.
-    *   **Fact Checker Node**: A dedicated step that cross-references hallucinations against live data sources. Uses **Tavily** to validate news claims (requiring 2+ sources) and Finnhub for real-time price verification.
-    *   **News Correlation Node**: Filters noise to find the specific catalytic events driving price action.
-    *   **Behavioral Coach**: Analyzes user-specific trading patterns to detect deviation from baseline performance (e.g., tilt detection).
+1. **Node A: Anomaly Detection**
+   - Fetches historical price data (5-day window)
+   - Computes Z-scores to detect statistical anomalies (threshold: |Z| > 2.0)
+   - Routes: If anomaly → continue, else → END
 
-3.  **Tooling Server (FastMCP)**: A modular implementation of the Model Context Protocol.
-    *   **Safety First**: Tools are sandboxed and typed, preventing the LLM from executing arbitrary code.
-    *   **Standardized Interfaces**: External APIs (Alpha Vantage, Finnhub) are abstracted into uniform tools.
+2. **Node B: News Correlation**
+   - Searches market-moving news (7-day window)
+   - Scores correlation using 3-layer algorithm (temporal, relevance, magnitude)
+   - Uses Gemini to generate AI justification (newsletter summary)
 
-4.  **Frontend (Next.js)**: A high-fidelity, responsive dashboard.
-    *   **Server-Side Rendering (SSR)**: Optimized for SEO and initial load performance.
-    *   **Real-time Citations**: AI responses include inline, clickable citations `[[1]]` linking directly to source material, fostering trust.
+3. **Node C: Behavioral Coaching**
+   - Queries user's trading history and behavioral metrics
+   - Searches Mem0 for past coaching history
+   - Generates personalized risk assessment and coaching advice
+   - Stores coaching to Mem0 for future reference
+
+4. **Node D: Content Generator**
+   - Fetches deep article analysis
+   - Generates social media posts in 3 personas (Buffett, Trump, Burry)
+   - Creates both X/Twitter (≤280 chars) and LinkedIn (2-3 paragraphs) versions
+   - Incorporates correction prompts if retrying after fact-check failure
+
+5. **Node E: Fact Checker** 🔒
+   - **Claim Extraction**: Uses Gemini to extract verifiable claims (prices, percentages, news events)
+   - **Price Verification**: Validates against Finnhub real-time quotes (±1% tolerance)
+   - **News Verification**: Validates against Tavily Search (requires 2+ independent sources)
+   - **Retry Logic**: If claims fail, generates correction prompt and loops back to Node D (max 3 attempts)
+   - **Human Review**: After 3 failed attempts, flags content for manual review
+
+---
+
+## 🎯 Key Features
+
+### 1. Event-Driven Newsletter
+
+Real-time personalized newsletters delivered when market anomalies are detected:
+
+- **Market Event Detection**: Monitors for price drops, spikes, and volume surges
+- **Automated Analysis**: Runs full LangGraph pipeline for each event
+- **Personalized Content**: Each user receives the same market analysis with personalized coaching based on their trading patterns
+- **Real-Time Delivery**: WebSocket updates push new newsletters instantly
+- **Fact-Checked**: All content verified before delivery with validation status badges
+
+### 2. AI Coaching Chat
+
+Contextual coaching conversations with persistent memory:
+
+- **Live Market Tools**: Ask about stock prices, news sentiment, crypto data
+- **Behavioral Context**: AI references your trading history and patterns
+- **Cross-Session Memory**: Mem0 integration remembers past conversations
+- **Tool Transparency**: See exactly which tools the AI calls and their results
+- **Newsletter Integration**: Click "Chat with AI" from any newsletter event to dive deeper
+
+### 3. Content Management System
+
+Enterprise-grade workflow for social media content:
+
+- **Multi-Platform**: Generate for X/Twitter and LinkedIn
+- **Multi-Persona**: Choose Buffett (value), Trump (bullish hype), or Burry (contrarian) styles
+- **Approval Workflow**: Review, approve, decline, or reprompt generated content
+- **Fact-Checked**: All content passes through 2-source verification
+- **Image Generation**: Create editorial illustrations with 4 visual styles
+
+### 4. Trading Terminal
+
+Execute trades with behavioral awareness:
+
+- **Real-Time Pricing**: Live quotes with price charts
+- **Emotional Tagging**: Automatic detection of revenge trades, panic sells, FOMO buys
+- **Trade History**: Track performance with P&L and emotional patterns
+- **Balance Management**: Simulated portfolio with $10,000 starting balance
+
+### 5. Persistent Memory System
+
+Cross-session intelligence via Mem0:
+
+- **Chat Memory**: AI remembers past coaching conversations
+- **Pattern Learning**: System learns from repeated behavioral warnings
+- **Semantic Search**: Retrieve relevant past conversations automatically
+- **Memory Management**: View, search, and delete stored memories
 
 ---
 
 ## 🛠️ Technology Stack
 
-### Core AI & Logic
-*   **LangGraph**: For constructing stateful, multi-actor agent applications.
-*   **FastMCP**: For building scalable, type-safe MCP servers.
-*   **Google Gemini 3 Pro**: The underlying Large Language Model for reasoning and synthesis.
-*   **Tavily**: Specialized search API for AI agents to verify news claims
+### Frontend
+- **Next.js 15** - React framework with App Router
+- **TypeScript** - Type-safe development
+- **Tailwind CSS v4** - Utility-first styling
+- **WebSocket Client** - Real-time updates
+- **React Markdown** - Rich text rendering
 
-### Backend Infrastructure
-*   **FastAPI**: High-performance, easy-to-learn, fast-to-code, ready-for-production web framework.
-*   **UV**: An extremely fast Python package and project manager, written in Rust.
-*   **Supabase**: The open source Firebase alternative. Provides Postgres, Authentication, and Realtime subscriptions.
+### Backend
+- **FastAPI** - High-performance Python web framework
+- **Python 3.13** - Latest Python with asyncio
+- **Pydantic v2** - Data validation and settings
+- **WebSocket** - Real-time event broadcasting
+- **Background Tasks** - Async processing
 
-### External Data Providers
-*   **Mediastack & Alpha Vantage**: Real-time global news search.
-*   **Tavily**: Specialized search API for AI agents to verify news claims.
-*   **Yahoo Finance**: Historical data for pattern recognition.
+### AI Layer
+- **LangGraph** - Stateful AI agent orchestration
+- **Google Gemini 2.0 Flash** - Text generation and reasoning
+- **Google Gemini 3 Pro Image** - Editorial illustration generation
+- **Tavily Python SDK** - News verification (2+ source rule)
+- **FastMCP** - Tool server protocol
 
-### Frontend Experience
-*   **Next.js**: The React framework for the web.
-*   **TypeScript**: Statically typed JavaScript for robust application development.
-*   **Tailwind CSS**: A utility-first CSS framework for rapid UI development.
-*   **React Markdown & GFM**: For rendering rich text, tables, and citations in chat interfaces.
+### Tool Server (FastMCP)
+- **10+ Market Tools**:
+  - Price data: yfinance, Finnhub, Alpha Vantage
+  - News: NewsData.io, MediaStack, Alpha Vantage
+  - User patterns: Supabase queries
+  - Correlation scoring: Deterministic algorithm
+- **Mock Fallback System** - Resilient when APIs fail
 
----
+### Database & Storage
+- **Supabase** - PostgreSQL database
+- **8 Tables**: users, trade_history, behavioral_metrics, content_drafts, market_events, user_newsletters, and more
+- **JSONB Fields** - Flexible metadata storage
+- **GIN Indexes** - Optimized queries
 
-## ✨ Key Capabilities
-
-### 1. 🛡️ Trust-First Analysis (Citations)
-Unlike "black box" AI models, WInTheChat is transparent. Every claim about a price movement or news event is backed by a **cited source**. Our system parses tool outputs and appends a structured "References" section with clickable links, ensuring you can verify the data yourself.
-
-### 2. 🕵️‍♂️ Smart Anomaly Detection
-The system continuously monitors your watchlist for statistical anomalies (e.g., >2σ moves). It doesn't just alert you; it instigates a research workflow to answer "Why?" before you even open the app.
-
-### 3. 🧘 Behavioral Nudges
-"You typically lose 70% of trades taken after a 5% drawdown."
-By analyzing your trade history stored in Supabase, the AI detects your specific psychological pitfalls and intervenes with personalized coaching.
-
-### 4. ✍️ Automated "Analyst-in-a-Box"
-Turn insights into influence. Usage triggers generation of content tailored for specific platforms:
-*   **The Professional Brief (LinkedIn)**: Deep dive, structural analysis.
-*   **The Rapid Update (X/Twitter)**: Concise, actionable, chart-focused.
+### External Services
+- **Mem0 Platform** - Persistent memory storage
+- **Finnhub** - Real-time stock & crypto data
+- **Alpha Vantage** - Market data & news sentiment
+- **NewsData.io** - Global news articles
+- **MediaStack** - News search with filtering
+- **Tavily Search** - AI-native news verification
+- **yfinance** - Historical price data
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-*   Python 3.11+
-*   Node.js 18+
-*   Supabase
-*   API Keys (Gemini, Alpha Vantage, Mediastack, Finnhub, Tavily etc)
+
+- **Python 3.11+** (Python 3.13 recommended)
+- **Node.js 18+**
+- **uv** (Python package manager)
+- **Supabase Account**
+- **API Keys**:
+  - Google Gemini API Key (required)
+  - Finnhub API Key (recommended)
+  - Alpha Vantage API Key (optional)
+  - NewsData.io API Key (optional)
+  - MediaStack API Key (optional)
+  - Tavily API Key (for fact-checking)
+  - Mem0 API Key (for persistent memory)
 
 ### Installation
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/johnnytan5/WInTheChat.git
-    cd WInTheChat
-    ```
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/johnnytan5/WInTheChat.git
+   cd WInTheChat
+   ```
 
-2.  **Environment Setup:**
-    Create a `.env` file in the root directory:
-    ```bash
-    cp .env.example .env
-    # Populate your API keys in .env
-    ```
+2. **Environment Setup:**
+   ```bash
+   cp .env.example .env
+   # Edit .env and add your API keys
+   ```
 
-3.  **Install Dependencies:**
-    We leverage `make` for unified commands across the monorepo.
-    ```bash
-    # Installs frontend (npm) and backend (uv) dependencies
-    make install
-    ```
+3. **Install Dependencies:**
+   
+   **Backend:**
+   ```bash
+   cd backend
+   uv sync
+   ```
+   
+   **FastMCP Server:**
+   ```bash
+   cd fastmcp_server
+   uv sync
+   ```
+   
+   **Frontend:**
+   ```bash
+   cd frontend
+   npm install
+   ```
 
-4.  **Launch Development Environment:**
-    ```bash
-    # Starts Backend, FastMCP Server, and Frontend concurrently
-    make dev
-    ```
-    *   **Frontend**: http://localhost:3000
-    *   **Backend API**: http://localhost:8000
-    *   **FastMCP**: http://localhost:9000
+4. **Database Setup:**
+   ```bash
+   # Run schema.sql in your Supabase SQL editor
+   # Located at: docs/schema.sql
+   
+   # Seed demo data (optional)
+   cd backend
+   uv run python scripts/seed_data.py
+   ```
+
+5. **Launch Development Environment:**
+   
+   Open 3 separate terminals:
+   
+   **Terminal 1 - Backend:**
+   ```bash
+   cd backend
+   uv run uvicorn app.main:app --reload --port 8000
+   ```
+   
+   **Terminal 2 - FastMCP Server:**
+   ```bash
+   uv run python -m fastmcp_server.server
+   ```
+   
+   **Terminal 3 - Frontend:**
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+6. **Access the application:**
+   - **Frontend**: http://localhost:3000
+   - **Backend API Docs**: http://localhost:8000/docs
+   - **FastMCP Server**: http://localhost:9000/mcp
 
 ---
 
-## 👨‍💻 Team
+## 📖 Usage Guide
 
-- **Shawn Chee** 
-- **Tan Hao Wen** 
+### Use the AI Coach
+
+1. Navigate to **User Portal → Coach**
+2. Ask questions like:
+   - "What's the current price of AAPL?"
+   - "Get news sentiment for NVDA"
+   - "Should I buy TSLA given my trading patterns?"
+3. The AI will:
+   - Search your trading history
+   - Call relevant market data tools
+   - Reference past conversations from Mem0
+   - Provide personalized advice
+
+### Review and Approve Content
+
+1. Navigate to **Manager Portal**
+2. View generated content drafts
+3. Actions available:
+   - ✅ **Approve** - Mark as ready for publishing
+   - ❌ **Decline** - Reject the content
+   - ✏️ **Reprompt** - Provide custom instructions to regenerate
+
+---
+
+## 🔒 Security & Reliability
+
+### Fact-Checking System
+
+All generated content passes through our 2-source verification:
+
+- **Price Claims**: Verified against Finnhub real-time quotes (±1% tolerance)
+- **News Claims**: Verified against Tavily Search (minimum 2 independent sources)
+- **Retry Mechanism**: Up to 3 attempts with specific correction prompts
+- **Human Review**: Unverifiable content flagged for manual review
+
+### Error Resilience
+
+- **Mock Fallbacks**: Every tool has realistic mock data when APIs fail
+- **Graceful Degradation**: System continues operating even if some services are down
+- **Error Broadcasting**: WebSocket events notify frontend of failures
+- **Async Processing**: Long-running operations don't block the API
+
+---
+
+## 📊 API Endpoints
+
+### Core Endpoints
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/auth/login` | POST | User authentication |
+| `/api/auth/register` | POST | Create new account |
+| `/api/analyze/trigger` | POST | Trigger LangGraph analysis |
+| `/api/events/trigger` | POST | Trigger event-driven newsletter |
+| `/api/users/{id}/newsletter` | GET | Get personalized newsletter |
+| `/api/chat` | POST | AI coaching chat |
+| `/api/trades` | GET/POST | View/execute trades |
+| `/api/content/drafts` | GET | List content drafts |
+| `/api/content/drafts/{id}` | PATCH | Approve/decline/reprompt |
+| `/api/memory/{user_id}` | GET | List user memories |
+| `/api/image/generate` | POST | Generate editorial images |
+| `/ws/events` | WebSocket | Real-time pipeline events |
+
+Full API documentation: http://localhost:8000/docs
+
+---
+
+## 🧪 FastMCP Tools
+
+Our tool server provides 10+ standardized tools:
+
+### Price Data Tools
+- `get_price_data(ticker, timeframe)` - Historical OHLC with anomaly detection
+- `get_finnhub_quote(ticker)` - Real-time stock quotes
+- `get_alpha_stock_quote(ticker)` - Alpha Vantage quotes
+- `get_crypto_candles(symbol, resolution, days_back)` - Crypto candlestick data
+
+### News Tools
+- `search_market_moving_news(ticker, timeframe)` - NewsData.io search
+- `fetch_article_deep_dive(article_id)` - Full article analysis
+- `search_mediastack_news(keywords, ...)` - Global news search
+- `get_news_sentiment(tickers, ...)` - Alpha Vantage sentiment
+
+### Analysis Tools
+- `query_user_patterns(user_id)` - Trading history and behavioral metrics
+- `verify_correlation(price_event, news_event)` - Deterministic correlation scoring
+
+All tools include **mock fallbacks** for offline development and API rate limit resilience.
+
+---
+
+## 📁 Project Structure
+
+```
+WInTheChat/
+├── frontend/                 # Next.js 15 application
+│   ├── src/
+│   │   ├── app/             # App router pages
+│   │   │   ├── portal/user/ # User portal (terminal, chat, newsletter)
+│   │   │   └── portal/manager/ # Manager portal
+│   │   ├── components/      # React components
+│   │   ├── lib/             # API client, types, utilities
+│   │   └── hooks/           # Custom hooks (WebSocket, analysis)
+│   └── package.json
+│
+├── backend/                 # FastAPI backend
+│   ├── app/
+│   │   ├── routers/        # API endpoints (10+ routers)
+│   │   ├── services/       # Business logic (LangGraph runner, LLM, memory)
+│   │   ├── ws/             # WebSocket manager
+│   │   └── main.py         # FastAPI application
+│   ├── scripts/            # seed_data.py
+│   └── pyproject.toml
+│
+├── langgraph_agent/        # LangGraph AI pipeline
+│   └── graph/
+│       ├── nodes/          # 5 pipeline nodes
+│       ├── prompts/        # LLM prompts (personas, fact-check, coaching)
+│       ├── state.py        # AnalysisState TypedDict
+│       ├── builder.py      # Graph construction
+│       ├── llm.py          # Gemini client
+│       └── mcp_client.py   # FastMCP client
+│
+├── fastmcp_server/         # Tool server (MCP protocol)
+│   ├── tools/              # 10+ market data tools
+│   ├── utils/              # Z-score, Supabase client
+│   └── server.py           # FastMCP server
+│
+├── docs/                   # Documentation
+│   ├── schema.sql          # Database schema
+│   ├── system-design.md    # Architecture 
+│
+├── .env.example            # Environment variables template
+└── README.md               # This file
+```
+
+---
+
+## 🎨 UI Features
+
+### User Portal
+- **Trading Terminal**: Execute trades with real-time pricing and emotional tagging
+- **AI Coach Chat**: Conversational interface with tool calling and memory
+- **Event Newsletter**: 3-section cards (Price Action, News Correlation, Coaching) with fact-check badges and hover tooltips
+- **Newsletter Modal**: Full content view with "Chat with AI" integration
+
+### Manager Portal
+- **Event Feed**: Real-time WebSocket updates showing pipeline progress
+- **Content Cards**: Review generated social media posts
+- **Approval Workflow**: Approve, decline, or reprompt with custom instructions
+- **Multi-Persona View**: Filter by Buffett, Trump, or Burry style
+
+---
+
+## 🧠 Advanced Capabilities
+
+### Memory System (Mem0 Integration)
+
+The system maintains persistent memory across sessions:
+
+- **Chat Endpoint**: Searches past conversations before responding, stores exchanges after
+- **Behavioral Coaching**: References past coaching warnings (e.g., "We warned you about revenge trading 3 times this week")
+- **Semantic Search**: Finds relevant memories automatically
+- **Memory API**: CRUD operations for user memory management
+
+### Fact-Checking with Retry Loop
+
+Unique 3-attempt verification system:
+
+```
+Generate Content → Extract Claims → Verify Claims
+                         ↓
+                    All Passed? → YES → Deliver to users ✅
+                         ↓ NO
+                    retry < 3? → YES → Generate correction_prompt → Regenerate ↻
+                         ↓ NO
+                    Flag for human review ⚠️
+```
+
+### Image Generation
+
+Create professional editorial illustrations:
+
+- **4 Visual Styles**: Modern Flat Vector, 3D Isometric Glass, Editorial Collage, Abstract Data Flow
+- **Prompt Engineering**: Style injection for premium Bloomberg/NYT aesthetic
+- **Base64 Output**: Direct embedding in social media posts
+- **Powered by**: Gemini 3 Pro Image model
+
+---
+
+## 🔑 Environment Variables
+
+Required variables in `.env`:
+
+```bash
+# LLM (Required)
+GEMINI_API_KEY=your_gemini_api_key
+
+# Database (Required)
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_KEY=your_supabase_anon_key
+
+# Market Data (Recommended)
+FINNHUB_API_KEY=your_finnhub_api_key
+ALPHAADVANTAGE_API_KEY=your_alpha_vantage_key
+
+# News (Optional - has fallbacks)
+NEWSDATA_API_KEY=your_newsdata_api_key
+MEDIASTACK_API_KEY=your_mediastack_api_key
+
+# Fact-Checking (Recommended)
+TAVILY_API_KEY=your_tavily_api_key
+
+# Memory (Optional)
+MEM0_API_KEY=your_mem0_api_key
+
+# Internal Services (Default)
+MCP_SERVER_URL=http://localhost:9000
+BACKEND_PORT=8000
+```
+
+---
+
+## 📚 Documentation
+
+- **[System Design](docs/system-design.md)** - Detailed architecture explanation
+- **[Schema](docs/schema.sql)** - Database schema with relationships
+- **[MCP Tools](docs/mcp-tools.md)** - Tool server documentation
+- **[Pitch Deck Components](docs/pitch-deck-missing-components.md)** - Architecture analysis
+- **[Event Trigger Guide](docs/event-trigger-guide.md)** - How to use the event system
+- **[How to Run](docs/how-to-run.md)** - Detailed setup instructions
+
+---
+
+## 🧪 Development Workflow
+
+### Run Individual Components
+
+**Backend only:**
+```bash
+cd backend
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+**FastMCP Server only:**
+```bash
+cd fastmcp_server
+uv run mcp dev server.py
+```
+
+**Frontend only:**
+```bash
+cd frontend
+npm run dev
+```
+
+---
+
+## 🎓 Key Differentiators
+
+1. **5-Node AI Pipeline** - Sophisticated orchestration with conditional routing and retry loops
+2. **Automated Fact-Checking** - Dual-source verification (Finnhub + Tavily) with 2+ source requirement
+3. **Persistent Memory** - Cross-session context via Mem0 for truly personalized advice
+4. **Event-Driven Architecture** - Real-time newsletter generation from market anomalies
+5. **Microservices Design** - Isolated tool server with graceful degradation
+6. **Content Approval Workflow** - Enterprise-ready content management
+7. **Real-Time Updates** - WebSocket broadcasting for live UI updates
+8. **Multi-Modal AI** - Text generation + editorial image creation
+9. **Behavioral Analytics** - Personalized coaching based on individual trading patterns
+10. **Production-Ready** - Error handling, fallbacks, retry logic, human review paths
+
+---
+
+## 👥 Team
+
+- **Shawn Chee**
+- **Tan Hao Wen**
 - **Somendran Sunder**
 - **Lim Zhe Yu**
 - **Lim Jia Le**
 
 ---
 
-*Built for the **Deriv AI Hackathon 2026***
+## Built For
+
+**Deriv AI Hackathon 2026**
+
