@@ -192,9 +192,8 @@ export default function GenerationSettings({
                                     <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
                                         Content
                                     </label>
-                                    <span className={`text-[10px] font-mono ${draft.content.length > 280 ? "text-[var(--danger)]" : "text-[var(--text-muted)]"
-                                        }`}>
-                                        {draft.content.length}/280
+                                    <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                                        {draft.content.length}
                                     </span>
                                 </div>
                                 <textarea

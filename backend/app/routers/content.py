@@ -132,7 +132,7 @@ async def update_draft(draft_id: str, update: DraftUpdate):
                             ),
                         },
                     ],
-                    max_tokens=200,
+                    max_tokens=4096,
                     temperature=0.7,
                 )
                 hashtags = (response.choices[0].message.content or "").strip()
@@ -155,12 +155,11 @@ async def update_draft(draft_id: str, update: DraftUpdate):
                                 f"Original post:\n{clean_content}\n\n"
                                 f"Manager's instructions: {update.reprompt}\n\n"
                                 f"Platform: {platform}\n"
-                                f"{'Max 1000 characters for X/Twitter.' if platform == 'x' else 'Write 2-3 professional paragraphs for LinkedIn.'}\n"
                                 f"Output ONLY the final post text. No JSON, no markdown formatting."
                             ),
                         },
                     ],
-                    max_tokens=1024,
+                    max_tokens=4096,
                     temperature=0.7,
                 )
                 raw_response = response.choices[0].message.content or ""
@@ -207,7 +206,7 @@ async def generate_content(req: GenerateRequest):
 
         persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["buffett"])
         platform_hint = (
-            "Max 1000 characters for X/Twitter."
+            "Write a concise, engaging post for X/Twitter."
             if req.platform == "x"
             else "Write 2-3 professional paragraphs for LinkedIn."
         )
@@ -228,7 +227,7 @@ async def generate_content(req: GenerateRequest):
                     ),
                 },
             ],
-            max_tokens=1024,
+            max_tokens=4096,
             temperature=0.7,
         )
         raw = response.choices[0].message.content or ""
