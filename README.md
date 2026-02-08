@@ -32,56 +32,61 @@ An **AI-Powered Event-Driven System** that:
 
 ```mermaid
 flowchart TB
-    subgraph Frontend[Frontend - Next.js 15]
-        UserPortal[User Portal:<br/>Terminal, Chat, Newsletter]
-        ManagerPortal[Manager Portal:<br/>Events, Content Review]
+    subgraph Frontend["Frontend — User Portal"]
+        Trade[Trade]
+        ChatUI[Chat]
+        Newsletter[Newsletter]
+        SocialContent[Social Content]
     end
-    
+
     subgraph Backend[API Gateway - FastAPI]
-        REST[REST Endpoints<br/>10+ Routers]
+        REST[REST Endpoints & Routers]
         WS[WebSocket Manager<br/>Real-time Events]
         BG[Background Tasks]
+        ChatModule[Chat Module]
     end
-    
+
     subgraph AI[LangGraph AI Pipeline]
         NodeA[Node A: Anomaly Detection]
         NodeB[Node B: News Correlation]
         NodeC[Node C: Behavioral Coaching]
         NodeD[Node D: Content Generator]
         NodeE[Node E: Fact Checker]
-        
+
         NodeA --> NodeB --> NodeC --> NodeD --> NodeE
         NodeE -.->|retry if failed| NodeD
     end
-    
+
     subgraph Tools[FastMCP Tool Server]
         MarketData[Market Data Tools<br/>Finnhub, Alpha Vantage, yfinance]
         NewsTools[News Tools<br/>NewsData.io, MediaStack]
         UserData[User Pattern Analysis]
+        ProfileUpdate[Profile Update]
+        MemoryUpdate[Memory Update]
     end
-    
+
     subgraph Data[Supabase Database]
         Tables[8 Tables:<br/>users, trades, metrics,<br/>events, newsletters, drafts]
     end
-    
+
     subgraph External[External AI Services]
         Gemini[Gemini 2.0 Flash]
         GeminiImage[Gemini 3 Pro Image]
         Mem0[Mem0 Memory Platform]
         Tavily[Tavily Search]
     end
-    
+
     Frontend <-->|REST + WebSocket| Backend
-    Backend --> BG --> AI
+    WS -->|Real-time Events| BG
+    BG --> AI
+    REST --> Data
+    ChatModule -->|MCP Protocol| Tools
     AI <-->|MCP Protocol| Tools
     AI --> Gemini
     AI --> Mem0
     NodeE --> Tavily
     Backend --> GeminiImage
-    Backend --> Data
     Tools --> Data
-    Tools --> MarketData
-    Tools --> NewsTools
 ```
 
 ### The 5-Node AI Pipeline
