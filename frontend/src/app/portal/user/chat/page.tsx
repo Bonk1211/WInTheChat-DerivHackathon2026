@@ -4,8 +4,10 @@ import { useState, useRef, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { sendTestChat } from "@/lib/api";
+import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
+import { sendTestChat, transcribeAudio, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 
 const PRESET_QUESTIONS = [
   {
@@ -95,14 +97,47 @@ function ToolCallCard({ tc, index }: { tc: ToolCallInfo; index: number }) {
   );
 }
 
+/** Convert raw PCM bytes (16-bit LE) to a WAV Blob for caching. */
+function pcmToWav(pcm: Uint8Array, sampleRate: number): Blob {
+  const header = new ArrayBuffer(44);
+  const v = new DataView(header);
+  const write = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i));
+  };
+  write(0, "RIFF");
+  v.setUint32(4, 36 + pcm.byteLength, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);          // PCM
+  v.setUint16(22, 1, true);          // mono
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true); // byte rate
+  v.setUint16(32, 2, true);          // block align
+  v.setUint16(34, 16, true);         // bits per sample
+  write(36, "data");
+  v.setUint32(40, pcm.byteLength, true);
+  return new Blob([header, new Uint8Array(pcm) as BlobPart], { type: "audio/wav" });
+}
+
 function ChatPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [playingIndex, setPlayingIndex] = useState<number | null>(null);
+  const [ttsLoadingIndex, setTtsLoadingIndex] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const contextProcessed = useRef(false);
+  const voiceInitiatedRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const scheduledSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const ttsCacheRef = useRef<Map<number, string>>(new Map());
+  const { isRecording, startRecording, stopRecording } = useVoiceRecorder();
 
   // Persist messages to sessionStorage on change
   useEffect(() => {
@@ -188,12 +223,140 @@ function ChatPageInner() {
   const clearChat = () => {
     setMessages([DEFAULT_MESSAGE]);
     sessionStorage.removeItem(STORAGE_KEY);
+    // Revoke all cached TTS object URLs and clear the cache
+    ttsCacheRef.current.forEach((url) => URL.revokeObjectURL(url));
+    ttsCacheRef.current.clear();
   };
 
-  const handleSend = useCallback(async () => {
-    if (!input.trim() || loading) return;
+  const stopTTS = useCallback(() => {
+    // Stop cached-audio playback (HTMLAudioElement)
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    // Abort in-flight streaming fetch
+    if (streamAbortRef.current) {
+      streamAbortRef.current.abort();
+      streamAbortRef.current = null;
+    }
+    // Disconnect all scheduled Web Audio sources
+    for (const s of scheduledSourcesRef.current) {
+      try { s.stop(); s.disconnect(); } catch { /* already ended */ }
+    }
+    scheduledSourcesRef.current = [];
+    // Close the AudioContext
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    setPlayingIndex(null);
+  }, []);
 
-    const userMsg: Message = { role: "user", content: input.trim() };
+  const playTTS = useCallback(async (text: string, index?: number) => {
+    try {
+      // Stop anything currently playing
+      stopTTS();
+
+      // ── Cache hit → instant replay via HTMLAudioElement ──
+      if (index !== undefined && ttsCacheRef.current.has(index)) {
+        setPlayingIndex(index);
+        const audio = new Audio(ttsCacheRef.current.get(index)!);
+        audioRef.current = audio;
+        audio.onended = () => { setPlayingIndex(null); audioRef.current = null; };
+        await audio.play();
+        return;
+      }
+
+      // ── Cache miss → stream from API via Web Audio API ──
+      if (index !== undefined) setTtsLoadingIndex(index);
+      setVoiceStatus("Generating speech...");
+
+      const abort = new AbortController();
+      streamAbortRef.current = abort;
+
+      const response = await textToSpeechStream(text, undefined, abort.signal);
+      const reader = response.body!.getReader();
+
+      // Clear loading state once the stream starts
+      setTtsLoadingIndex(null);
+      setVoiceStatus(null);
+      if (index !== undefined) setPlayingIndex(index);
+
+      const ctx = new AudioContext({ sampleRate: 24000 });
+      audioContextRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+
+      const allChunks: Uint8Array[] = [];
+      let scheduledTime = ctx.currentTime + 0.05; // tiny buffer for gapless playback
+      let lastSource: AudioBufferSourceNode | null = null;
+
+      // Read and play chunks as they arrive
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        allChunks.push(new Uint8Array(value));
+
+        // Ensure even number of bytes (16-bit samples)
+        const usable = value.byteLength - (value.byteLength % 2);
+        if (usable === 0) continue;
+
+        const int16 = new Int16Array(value.buffer, value.byteOffset, usable / 2);
+        const float32 = new Float32Array(int16.length);
+        for (let j = 0; j < int16.length; j++) float32[j] = int16[j] / 32768;
+
+        const buf = ctx.createBuffer(1, float32.length, 24000);
+        buf.getChannelData(0).set(float32);
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+
+        const t = Math.max(ctx.currentTime, scheduledTime);
+        src.start(t);
+        scheduledTime = t + buf.duration;
+        scheduledSourcesRef.current.push(src);
+        lastSource = src;
+      }
+
+      // Cache the full audio as WAV for instant replay
+      if (index !== undefined && allChunks.length > 0) {
+        const total = allChunks.reduce((n, c) => n + c.length, 0);
+        const pcm = new Uint8Array(total);
+        let off = 0;
+        for (const c of allChunks) { pcm.set(c, off); off += c.length; }
+        ttsCacheRef.current.set(index, URL.createObjectURL(pcmToWav(pcm, 24000)));
+      }
+
+      // When the last source ends, reset playing state
+      if (lastSource) {
+        lastSource.onended = () => {
+          if (audioContextRef.current === ctx) {
+            setPlayingIndex(null);
+            audioContextRef.current = null;
+            scheduledSourcesRef.current = [];
+            ctx.close().catch(() => {});
+          }
+        };
+      } else {
+        // No audio was produced
+        setPlayingIndex(null);
+      }
+    } catch (err) {
+      // AbortError is expected when user clicks stop — don't treat as error
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setTtsLoadingIndex(null);
+      setPlayingIndex(null);
+      setVoiceStatus(null);
+    }
+  }, [stopTTS]);
+
+  const handleSend = useCallback(async (text?: string) => {
+    const messageText = text || input.trim();
+    if (!messageText || loading) return;
+
+    const userMsg: Message = { role: "user", content: messageText };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
@@ -206,14 +369,22 @@ function ChatPageInner() {
 
       const { reply, tool_calls } = await sendTestChat(apiMessages, getActiveUserId());
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: reply,
-          toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
-        },
-      ]);
+      setMessages((prev) => {
+        const newMessages = [
+          ...prev,
+          {
+            role: "assistant" as const,
+            content: reply,
+            toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
+          },
+        ];
+        // Auto-play TTS if message was voice-initiated
+        if (voiceInitiatedRef.current) {
+          voiceInitiatedRef.current = false;
+          playTTS(reply, newMessages.length - 1);
+        }
+        return newMessages;
+      });
     } catch (err) {
       console.error("chat error:", err);
       setMessages((prev) => [
@@ -223,17 +394,46 @@ function ChatPageInner() {
           content: `Error: ${err instanceof Error ? err.message : "Unknown error"}. Make sure the backend and MCP server are running.`,
         },
       ]);
+      voiceInitiatedRef.current = false;
     } finally {
       setLoading(false);
     }
-  }, [input, loading, messages]);
+  }, [input, loading, messages, playTTS]);
+
+  const handleMicClick = async () => {
+    if (isRecording) {
+      setVoiceStatus("Transcribing...");
+      try {
+        const audioBlob = await stopRecording();
+        if (audioBlob.size === 0) {
+          setVoiceStatus(null);
+          return;
+        }
+        const { text } = await transcribeAudio(audioBlob);
+        setVoiceStatus(null);
+        if (text) {
+          voiceInitiatedRef.current = true;
+          handleSend(text);
+        }
+      } catch {
+        setVoiceStatus(null);
+      }
+    } else {
+      try {
+        await startRecording();
+        setVoiceStatus("Recording...");
+      } catch {
+        setVoiceStatus(null);
+      }
+    }
+  };
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)]">
       {/* Messages */}
       <div className="flex-1 overflow-y-auto rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-4">
         {messages.map((msg, i) => (
-          <div key={i}>
+          <div key={i} className="group">
             <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${msg.role === "user"
@@ -242,8 +442,24 @@ function ChatPageInner() {
                   }`}
               >
                 {msg.role === "assistant" && (
-                  <div className="mb-1 text-xs font-medium text-[var(--accent)]">
-                    AI Coach
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-xs font-medium text-[var(--accent)]">AI Coach</span>
+                    {i > 0 && (
+                      <button
+                        onClick={() => playingIndex === i ? stopTTS() : playTTS(msg.content, i)}
+                        disabled={ttsLoadingIndex !== null}
+                        className={`${ttsLoadingIndex === i || playingIndex === i ? "opacity-100" : "opacity-0 group-hover:opacity-100"} transition-opacity rounded-full p-1 hover:bg-[var(--background-secondary)] disabled:opacity-50`}
+                        title={ttsLoadingIndex === i ? "Generating speech..." : playingIndex === i ? "Stop" : "Play as speech"}
+                      >
+                        {ttsLoadingIndex === i ? (
+                          <Loader2 size={14} className="text-[var(--primary)] animate-spin" />
+                        ) : playingIndex === i ? (
+                          <VolumeX size={14} className="text-[var(--primary)]" />
+                        ) : (
+                          <Volume2 size={14} className="text-[var(--text-muted)]" />
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
                 {msg.role === "assistant" ? (
@@ -342,6 +558,11 @@ function ChatPageInner() {
 
       {/* Input */}
       <div className="mt-4 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4">
+        {voiceStatus && (
+          <div className="mb-2 text-xs text-[var(--primary)] animate-pulse text-center">
+            {voiceStatus}
+          </div>
+        )}
         <div className="flex gap-2">
           <input
             type="text"
@@ -352,7 +573,19 @@ function ChatPageInner() {
             className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2.5 text-sm text-white placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none"
           />
           <button
-            onClick={handleSend}
+            onClick={handleMicClick}
+            disabled={loading}
+            className={`rounded-lg px-3 py-2.5 transition-all ${
+              isRecording
+                ? "bg-[var(--primary)] text-white animate-pulse shadow-[var(--shadow-primary)]"
+                : "border border-[var(--card-border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
+            } disabled:opacity-50`}
+            title={isRecording ? "Stop recording" : "Start recording"}
+          >
+            {isRecording ? <Square size={18} /> : <Mic size={18} />}
+          </button>
+          <button
+            onClick={() => handleSend()}
             disabled={loading || !input.trim()}
             className="rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
           >

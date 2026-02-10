@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { sendChatMessage } from "@/lib/api";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Mic, Square, Volume2 } from "lucide-react";
+import { sendChatMessage, transcribeAudio, textToSpeech } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import CoachMessage from "./CoachMessage";
 import type { ChatMessage } from "@/lib/types";
 
@@ -17,41 +19,105 @@ export default function ChatWindow() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [playingIndex, setPlayingIndex] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const voiceInitiatedRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const { isRecording, startRecording, stopRecording } = useVoiceRecorder();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-
-    const userMessage: ChatMessage = {
-      role: "user",
-      content: input.trim(),
-      timestamp: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
-    setInput("");
-    setLoading(true);
-
+  const playTTS = useCallback(async (text: string, index?: number) => {
     try {
-      const { reply } = await sendChatMessage(getActiveUserId(), userMessage.content);
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: reply, timestamp: new Date().toISOString() },
-      ]);
+      if (index !== undefined) setPlayingIndex(index);
+      const blob = await textToSpeech(text);
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        setPlayingIndex(null);
+        audioRef.current = null;
+      };
+      await audio.play();
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Sorry, I'm having trouble connecting. Please try again.",
-          timestamp: new Date().toISOString(),
-        },
-      ]);
-    } finally {
-      setLoading(false);
+      setPlayingIndex(null);
+    }
+  }, []);
+
+  const handleSend = useCallback(
+    async (text?: string) => {
+      const messageText = text || input.trim();
+      if (!messageText || loading) return;
+
+      const userMessage: ChatMessage = {
+        role: "user",
+        content: messageText,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, userMessage]);
+      setInput("");
+      setLoading(true);
+
+      try {
+        const { reply } = await sendChatMessage(getActiveUserId(), messageText);
+        setMessages((prev) => {
+          const newMessages = [
+            ...prev,
+            { role: "assistant" as const, content: reply, timestamp: new Date().toISOString() },
+          ];
+          // Auto-play TTS if message was voice-initiated
+          if (voiceInitiatedRef.current) {
+            voiceInitiatedRef.current = false;
+            playTTS(reply, newMessages.length - 1);
+          }
+          return newMessages;
+        });
+      } catch {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: "Sorry, I'm having trouble connecting. Please try again.",
+            timestamp: new Date().toISOString(),
+          },
+        ]);
+        voiceInitiatedRef.current = false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [input, loading, playTTS]
+  );
+
+  const handleMicClick = async () => {
+    if (isRecording) {
+      setVoiceStatus("Transcribing...");
+      try {
+        const audioBlob = await stopRecording();
+        if (audioBlob.size === 0) {
+          setVoiceStatus(null);
+          return;
+        }
+        const { text } = await transcribeAudio(audioBlob);
+        setVoiceStatus(null);
+        if (text) {
+          voiceInitiatedRef.current = true;
+          handleSend(text);
+        }
+      } catch {
+        setVoiceStatus(null);
+      }
+    } else {
+      try {
+        await startRecording();
+        setVoiceStatus("Recording...");
+      } catch {
+        setVoiceStatus(null);
+      }
     }
   };
 
@@ -75,7 +141,24 @@ export default function ChatWindow() {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {messages.map((msg, i) => (
-          <CoachMessage key={i} message={msg} />
+          <div key={i} className="group relative">
+            <CoachMessage message={msg} />
+            {msg.role === "assistant" && i > 0 && (
+              <button
+                onClick={() => playTTS(msg.content, i)}
+                disabled={playingIndex !== null}
+                className={`absolute bottom-2 ${
+                  msg.role === "assistant" ? "left-2" : "right-2"
+                } opacity-0 group-hover:opacity-100 transition-opacity rounded-full p-1.5 hover:bg-[var(--background-tertiary)] disabled:opacity-30`}
+                title="Play as speech"
+              >
+                <Volume2
+                  size={14}
+                  className={playingIndex === i ? "text-[var(--primary)] animate-pulse" : "text-[var(--text-muted)]"}
+                />
+              </button>
+            )}
+          </div>
         ))}
         {loading && (
           <div className="flex gap-1.5 px-4 py-3">
@@ -89,6 +172,11 @@ export default function ChatWindow() {
 
       {/* Input */}
       <div className="border-t border-[var(--card-border)] p-4">
+        {voiceStatus && (
+          <div className="mb-2 text-xs text-[var(--primary)] animate-pulse text-center">
+            {voiceStatus}
+          </div>
+        )}
         <div className="flex gap-3">
           <input
             type="text"
@@ -99,7 +187,19 @@ export default function ChatWindow() {
             className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--primary)] focus:outline-none"
           />
           <button
-            onClick={handleSend}
+            onClick={handleMicClick}
+            disabled={loading}
+            className={`rounded-lg px-3 py-3 transition-all ${
+              isRecording
+                ? "bg-[var(--primary)] text-white animate-pulse shadow-[var(--shadow-primary)]"
+                : "border border-[var(--card-border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
+            } disabled:opacity-50`}
+            title={isRecording ? "Stop recording" : "Start recording"}
+          >
+            {isRecording ? <Square size={18} /> : <Mic size={18} />}
+          </button>
+          <button
+            onClick={() => handleSend()}
             disabled={loading || !input.trim()}
             className="rounded-lg bg-[var(--primary)] px-6 py-3 text-sm font-medium text-white transition-all hover:bg-[var(--primary-hover)] hover:shadow-[var(--shadow-primary)] disabled:opacity-50 disabled:shadow-none"
           >

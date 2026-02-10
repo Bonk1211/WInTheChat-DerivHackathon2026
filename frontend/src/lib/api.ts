@@ -163,6 +163,52 @@ export function getUserProfile(userId: string) {
   }>(`/api/users/${userId}/profile`);
 }
 
+// Speech
+export async function transcribeAudio(audioBlob: Blob): Promise<{ text: string }> {
+  const formData = new FormData();
+  formData.append("audio", audioBlob, "recording.webm");
+  const res = await fetch(`/api/speech/transcribe`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res.json();
+}
+
+export async function textToSpeech(text: string, voice?: string): Promise<Blob> {
+  const res = await fetch(`/api/speech/tts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, voice: voice || "Kore" }),
+  });
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res.blob();
+}
+
+export async function textToSpeechStream(
+  text: string,
+  voice?: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const res = await fetch(`/api/speech/tts/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, voice: voice || "Kore" }),
+    signal,
+  });
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res;
+}
+
 export function updateFavorites(
   userId: string,
   action: "add" | "remove" | "set",
