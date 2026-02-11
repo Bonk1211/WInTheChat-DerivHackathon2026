@@ -128,36 +128,6 @@ export default function GenerationSettings({
                     onDelete={onDeleteFromGallery}
                 />
 
-                {/* Persona Selector */}
-                <div className="space-y-4">
-                    <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
-                        Persona
-                    </label>
-                    <div className="grid grid-cols-3 gap-4">
-                        {[
-                            { id: "calm_analyst", label: "Calm Analyst" },
-                            { id: "data_nerd", label: "Data Nerd" },
-                            { id: "trading_coach", label: "Trading Coach" },
-                        ].map((p) => (
-                            <button
-                                key={p.id}
-                                onClick={() => onPersonaChange(p.id)}
-                                className={`relative p-4 rounded-2xl flex flex-col items-center gap-2 transition-all duration-200 ${persona === p.id
-                                    ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)] ring-2 ring-[var(--primary)]/20"
-                                    : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
-                                    }`}
-                            >
-                                <span className="text-sm font-bold text-center">{p.label}</span>
-                                {persona === p.id && (
-                                    <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)]" />
-                                )}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-
-
                 {/* Content Area based on Mode */}
                 {repromptMode === "poster" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -264,7 +234,33 @@ export default function GenerationSettings({
 
                 {repromptMode === "caption" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        {/* Reasoning Logs - REMOVED (Moved to CyclingReasoning) */}
+                        {/* Persona Selector - caption mode only */}
+                        <div className="space-y-4">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
+                                Persona
+                            </label>
+                            <div className="grid grid-cols-3 gap-4">
+                                {[
+                                    { id: "calm_analyst", label: "Calm Analyst" },
+                                    { id: "data_nerd", label: "Data Nerd" },
+                                    { id: "trading_coach", label: "Trading Coach" },
+                                ].map((p) => (
+                                    <button
+                                        key={p.id}
+                                        onClick={() => onPersonaChange(p.id)}
+                                        className={`relative p-4 rounded-2xl flex flex-col items-center gap-2 transition-all duration-200 ${persona === p.id
+                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)] ring-2 ring-[var(--primary)]/20"
+                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                            }`}
+                                    >
+                                        <span className="text-sm font-bold text-center">{p.label}</span>
+                                        {persona === p.id && (
+                                            <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)]" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         {!noDraft && (
                             <div className="space-y-2 relative">
