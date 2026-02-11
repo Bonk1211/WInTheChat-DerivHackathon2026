@@ -6,7 +6,7 @@ import GenerationSettings from "@/components/manager/GenerationSettings";
 import LivePreview from "@/components/manager/LivePreview";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
-import { generateCaption, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft, postToLinkedIn } from "@/lib/api";
+import { generateCaption, generateCaptionStream, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft, postToLinkedIn } from "@/lib/api";
 import {
   GeneratedMediaItem,
   loadGeneratedMedia,
@@ -154,7 +154,7 @@ function parseContentText(raw: unknown): string {
 
 export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
-  const [persona, setPersona] = useState("neutral");
+  const [persona, setPersona] = useState("calm_analyst");
   const userName = getActiveUserName() || "WInTheChat";
 
   // Theme state
@@ -194,6 +194,7 @@ export default function ManagerPortal() {
   const [generatedMedia, setGeneratedMedia] = useState<GeneratedMediaItem[]>([]);
   const [linkedinPosting, setLinkedinPosting] = useState(false);
   const [linkedinResult, setLinkedinResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [generationLogs, setGenerationLogs] = useState<string[]>([]);
 
   // Load gallery from localStorage on mount
   useEffect(() => {
@@ -318,20 +319,27 @@ export default function ManagerPortal() {
         // const rawContent = (response as any).draft?.content;
         // const newContent = rawContent ? parseContentText(rawContent) : currentDraft.content;
         const rewritePrompt = `Rewrite the following social media post about ${currentDraft.ticker}.\n\nOriginal post:\n${currentDraft.content}\n\nInstructions: ${repromptText}\n\nOutput ONLY the final post text.`;
-        const response = await generateCaption({
-          prompt: rewritePrompt,
-          persona,
-          platform: currentDraft.platform,
-          ticker: currentDraft.ticker,
-        });
-        const newContent = response.content || currentDraft.content;
-        // ── END DEMO HACK ──
-        setDrafts(prev => prev.map(d =>
-          d.id === currentDraft.id
-            ? { ...d, content: newContent }
-            : d
-        ));
-        setRepromptText("");
+
+        setGenerationLogs([]);
+        await generateCaptionStream(
+          {
+            prompt: rewritePrompt,
+            persona,
+            platform: currentDraft.platform,
+            ticker: currentDraft.ticker,
+          },
+          (step) => setGenerationLogs((prev) => [...prev, step]),
+          (result) => {
+            const newContent = result.content || currentDraft.content;
+            setDrafts(prev => prev.map(d =>
+              d.id === currentDraft.id
+                ? { ...d, content: newContent }
+                : d
+            ));
+            setRepromptText("");
+          },
+          (error) => console.error("Reprompt failed", error)
+        );
       } else if (repromptMode === "poster") {
         setIsGeneratingImage(true);
         const response = await generateImage({
@@ -408,27 +416,37 @@ export default function ManagerPortal() {
   const handleGenerateCaption = async () => {
     if (!repromptText.trim()) return;
     setActionLoading(true);
+    setGenerationLogs([]);
     try {
-      const response = await generateCaption({
-        prompt: repromptText,
-        persona,
-        platform: "x",
-        ticker,
-      });
-      const newDraft: Draft = {
-        id: `generated-${Date.now()}`,
-        ticker,
-        platform: "x",
-        persona,
-        content: response.content,
-        status: "pending",
-      };
-      setDrafts(prev => [newDraft, ...prev]);
-      setCompletedIds(new Set());
-      setRepromptText("");
+      await generateCaptionStream(
+        {
+          prompt: repromptText,
+          persona,
+          platform: "x",
+          ticker,
+        },
+        (step) => setGenerationLogs((prev) => [...prev, step]),
+        (result) => {
+          const newDraft: Draft = {
+            id: `generated-${Date.now()}`,
+            ticker,
+            platform: "x",
+            persona,
+            content: result.content,
+            status: "pending",
+          };
+          setDrafts(prev => [newDraft, ...prev]);
+          setCompletedIds(new Set());
+          setRepromptText("");
+          setActionLoading(false);
+        },
+        (error) => {
+          console.error("Caption generation failed", error);
+          setActionLoading(false);
+        }
+      );
     } catch (error) {
       console.error("Caption generation failed", error);
-    } finally {
       setActionLoading(false);
     }
   };
@@ -643,6 +661,7 @@ export default function ManagerPortal() {
               generatedMedia={generatedMedia}
               onSelectFromGallery={handleSelectFromGallery}
               onDeleteFromGallery={handleDeleteFromGallery}
+              generationLogs={generationLogs}
             />
           </div>
 

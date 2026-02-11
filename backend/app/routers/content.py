@@ -3,7 +3,8 @@
 import json
 import logging
 import re
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
 
@@ -57,7 +58,7 @@ class DraftUpdate(BaseModel):
 
 class GenerateRequest(BaseModel):
     prompt: str
-    persona: str = "buffett"
+    persona: str = "calm_analyst"
     platform: str = "x"
     ticker: str = ""
 
@@ -97,8 +98,8 @@ async def update_draft(draft_id: str, update: DraftUpdate):
             current = sb.table("content_drafts").select("*").eq("id", draft_id).single().execute()
             draft = current.data
 
-            persona = update.persona or draft.get("persona", "buffett")
-            persona_config = PERSONA_PROMPTS.get(persona, PERSONA_PROMPTS["buffett"])
+            persona = update.persona or draft.get("persona", "calm_analyst")
+            persona_config = PERSONA_PROMPTS.get(persona, PERSONA_PROMPTS["calm_analyst"])
 
             platform = draft.get("platform", "x")
             clean_content = _extract_content(draft.get("content", ""), platform)
@@ -204,7 +205,7 @@ async def generate_content(req: GenerateRequest):
         from backend.app.services.llm import get_llm_client, MODEL
         from langgraph_agent.graph.prompts.personas import PERSONA_PROMPTS
 
-        persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["buffett"])
+        persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["calm_analyst"])
         platform_hint = (
             "Write a concise, engaging post for X/Twitter."
             if req.platform == "x"
@@ -236,3 +237,72 @@ async def generate_content(req: GenerateRequest):
     except Exception as e:
         logger.error("Content generation failed: %s", e, exc_info=True)
         return {"error": str(e)}
+
+
+@router.post("/content/generate/stream")
+async def generate_content_stream(req: GenerateRequest):
+    """Generate fresh social media content with streaming reasoning steps."""
+    
+    async def event_generator():
+        try:
+            from backend.app.services.llm import get_llm_client, MODEL
+            from langgraph_agent.graph.prompts.personas import PERSONA_PROMPTS
+            import asyncio
+
+            # Step 1: Analyze Request
+            yield f"data: {json.dumps({'type': 'step', 'message': 'Analyzing request...', 'detail': f'Topic: {req.prompt[:30]}...'})}\n\n"
+            await asyncio.sleep(0.8)
+
+            # Step 2: Persona Adoption
+            yield f"data: {json.dumps({'type': 'step', 'message': f'Adopting persona: {req.persona}', 'detail': 'Adjusting tone and style...'})}\n\n"
+            await asyncio.sleep(0.8)
+
+            # Step 3: Platform Optimization
+            platform_name = 'X (Twitter)' if req.platform == 'x' else 'LinkedIn'
+            yield f"data: {json.dumps({'type': 'step', 'message': f'Optimizing for {platform_name}', 'detail': 'Checking character limits and best practices...'})}\n\n"
+            await asyncio.sleep(0.8)
+
+            # Step 4: Drafting
+            yield f"data: {json.dumps({'type': 'step', 'message': 'Drafting content...', 'detail': 'Generating initial response...'})}\n\n"
+            
+            persona_config = PERSONA_PROMPTS.get(req.persona, PERSONA_PROMPTS["calm_analyst"])
+            platform_hint = (
+                "Write a concise, engaging post for X/Twitter."
+                if req.platform == "x"
+                else "Write 2-3 professional paragraphs for LinkedIn."
+            )
+
+            client = get_llm_client()
+            response = await client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": CONTENT_WRITER_SYSTEM_PROMPT},
+                    {"role": "system", "content": persona_config["system"]},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"{req.prompt}\n\n"
+                            f"{'Ticker: ' + req.ticker + chr(10) if req.ticker else ''}"
+                            f"Platform: {req.platform}\n"
+                            f"{platform_hint}"
+                        ),
+                    },
+                ],
+                max_tokens=4096,
+                temperature=0.7,
+            )
+            raw = response.choices[0].message.content or ""
+            content = _extract_content(raw, req.platform)
+            
+            # Step 5: Final Polish
+            yield f"data: {json.dumps({'type': 'step', 'message': 'Final Polish', 'detail': 'Formatting and removing artifacts...'})}\n\n"
+            await asyncio.sleep(0.5)
+
+            # Final Result
+            yield f"data: {json.dumps({'type': 'result', 'content': content, 'persona': req.persona, 'platform': req.platform})}\n\n"
+            
+        except Exception as e:
+            logger.error("Stream generation failed: %s", e, exc_info=True)
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

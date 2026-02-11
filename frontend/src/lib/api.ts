@@ -17,7 +17,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 // Analysis
-export function triggerAnalysis(ticker: string, userId: string, persona: string = "buffett") {
+export function triggerAnalysis(ticker: string, userId: string, persona: string = "calm_analyst") {
   return request<{ task_id: string; status: string }>(
     `/api/analyze/trigger?ticker=${ticker}&user_id=${userId}&persona=${persona}`,
     { method: "POST" }
@@ -81,6 +81,57 @@ export function generateCaption(data: { prompt: string; persona?: string; platfo
   });
 }
 
+export async function generateCaptionStream(
+  data: { prompt: string; persona?: string; platform?: string; ticker?: string },
+  onStep: (step: string) => void,
+  onComplete: (result: { content: string; persona: string; platform: string }) => void,
+  onError: (error: string) => void
+) {
+  try {
+    const response = await fetch(`${BASE_URL}/api/content/generate/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error ${response.status}`);
+    }
+
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+
+    if (!reader) throw new Error("No reader available");
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      const chunk = decoder.decode(value);
+      const lines = chunk.split("\n");
+
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          try {
+            const json = JSON.parse(line.slice(6));
+            if (json.type === "step") {
+              onStep(json.message);
+            } else if (json.type === "result") {
+              onComplete(json);
+            } else if (json.type === "error") {
+              onError(json.message);
+            }
+          } catch (e) {
+            console.error("Error parsing SSE data", e);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    onError(error instanceof Error ? error.message : "Unknown error");
+  }
+}
+
 // Image Generation
 export function generateImage(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }) {
   return request<{ image_url: string }>("/api/generate-image", {
@@ -130,7 +181,7 @@ export function triggerEvent(data: {
   timeframe?: string;
   threshold?: number;
   price_at_trigger?: number;
-}, userId: string, persona: string = "buffett") {
+}, userId: string, persona: string = "calm_analyst") {
   return request<{ event_id: string; task_id: string; status: string }>(
     `/api/events/trigger?user_id=${userId}&persona=${persona}`,
     { method: "POST", body: JSON.stringify(data) }

@@ -23,7 +23,7 @@ sys.modules["backend.app.services.llm"].MODEL = "test-model"
 
 # Mock Persona Prompts
 sys.modules["langgraph_agent.graph.prompts.personas"].PERSONA_PROMPTS = {
-    "buffett": {"system": "You are Warren Buffett."}
+    "calm_analyst": {"system": "You are a calm analyst."}
 }
 
 # Now import the module to test
@@ -43,7 +43,7 @@ async def test_update_draft_reprompt():
         "content": original_content,
         "ticker": "AAPL",
         "platform": "x",
-        "persona": "buffett",
+        "persona": "calm_analyst",
         "status": "pending"
     }
     
@@ -93,7 +93,7 @@ async def test_update_draft_reprompt():
 
     # Verify Supabase Update
     # We expect update to be called with new content
-    expected_update = {"content": new_generated_content, "persona": "buffett", "status": "pending"}
+    expected_update = {"content": new_generated_content, "persona": "calm_analyst", "status": "pending"}
     mock_supabase.table.return_value.update.assert_called_with(expected_update)
     print("PASS: Supabase update called with new content.")
     

@@ -22,7 +22,7 @@ async def trigger_analysis(
     background_tasks: BackgroundTasks,
     ticker: str = Query(..., description="Stock ticker symbol"),
     user_id: str = Query("demo-user", description="User ID"),
-    persona: str = Query("buffett", description="Persona: buffett, trump, burry, or all"),
+    persona: str = Query("calm_analyst", description="Persona: calm_analyst, data_nerd, trading_coach, or all"),
 ):
     """Trigger a full analysis pipeline for a ticker. Runs in background."""
     import uuid

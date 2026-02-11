@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PersonaSelector from "./PersonaSelector";
 import PreviouslyGenerated, { GeneratedMediaItem } from "./PreviouslyGenerated";
+import CyclingReasoning from "./CyclingReasoning";
 
 interface Draft {
     id: string;
@@ -40,6 +41,7 @@ interface Props {
     generatedMedia: GeneratedMediaItem[];
     onSelectFromGallery: (item: GeneratedMediaItem) => void;
     onDeleteFromGallery: (id: string) => void;
+    generationLogs?: string[];
 }
 
 const CAPTION_CHIPS = [
@@ -87,6 +89,7 @@ export default function GenerationSettings({
     generatedMedia,
     onSelectFromGallery,
     onDeleteFromGallery,
+    generationLogs = [],
 }: Props) {
     const [aspectRatio, setAspectRatio] = useState("21.0 x 23.0");
 
@@ -132,9 +135,9 @@ export default function GenerationSettings({
                     </label>
                     <div className="grid grid-cols-3 gap-4">
                         {[
-                            { id: "buffett", label: "Warren Buffett" },
-                            { id: "wsb", label: "WallStreetBets" },
-                            { id: "jim_cramer", label: "Jim Cramer" },
+                            { id: "calm_analyst", label: "Calm Analyst" },
+                            { id: "data_nerd", label: "Data Nerd" },
+                            { id: "trading_coach", label: "Trading Coach" },
                         ].map((p) => (
                             <button
                                 key={p.id}
@@ -261,8 +264,10 @@ export default function GenerationSettings({
 
                 {repromptMode === "caption" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        {/* Reasoning Logs - REMOVED (Moved to CyclingReasoning) */}
+
                         {!noDraft && (
-                            <div className="space-y-2">
+                            <div className="space-y-2 relative">
                                 <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                     Content
                                 </label>
@@ -293,6 +298,9 @@ export default function GenerationSettings({
                                     </button>
                                 ))}
                             </div>
+                            {generationLogs.length > 0 && (
+                                <CyclingReasoning logs={generationLogs} isLoading={actionLoading} />
+                            )}
                             <div className="relative">
                                 <textarea
                                     value={repromptText}

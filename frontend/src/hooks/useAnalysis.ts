@@ -10,7 +10,7 @@ export function useAnalysis() {
   const [error, setError] = useState<string | null>(null);
 
   const runAnalysis = useCallback(
-    async (ticker: string, userId: string, persona: string = "buffett") => {
+    async (ticker: string, userId: string, persona: string = "calm_analyst") => {
       setLoading(true);
       setError(null);
       try {
