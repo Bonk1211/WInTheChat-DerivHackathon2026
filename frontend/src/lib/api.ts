@@ -242,6 +242,14 @@ export async function textToSpeechStream(
   return res;
 }
 
+// LinkedIn
+export function postToLinkedIn(content: string, imageUrl?: string) {
+  return request<{ success: boolean; message: string }>("/api/linkedin/post", {
+    method: "POST",
+    body: JSON.stringify({ content, image_url: imageUrl }),
+  });
+}
+
 export function updateFavorites(
   userId: string,
   action: "add" | "remove" | "set",
