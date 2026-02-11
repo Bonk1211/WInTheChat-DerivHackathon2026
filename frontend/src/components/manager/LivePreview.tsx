@@ -14,6 +14,7 @@ interface Draft {
     event_summary?: string;
     correlation_score?: number;
     imageUrl?: string;
+    videoUrl?: string;
 }
 
 interface Props {
@@ -78,8 +79,8 @@ export default function LivePreview({ draft, hashtags = [], loading, userName = 
                         <button
                             onClick={() => setPreviewPlatform("twitter")}
                             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${previewPlatform === "twitter"
-                                    ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
-                                    : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                                ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                                 }`}
                         >
                             <span>𝕏</span>
@@ -88,8 +89,8 @@ export default function LivePreview({ draft, hashtags = [], loading, userName = 
                         <button
                             onClick={() => setPreviewPlatform("linkedin")}
                             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${previewPlatform === "linkedin"
-                                    ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
-                                    : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                                ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                                 }`}
                         >
                             <span>in</span>
@@ -110,6 +111,7 @@ export default function LivePreview({ draft, hashtags = [], loading, userName = 
                                 content={draft.content}
                                 hashtags={hashtags}
                                 imageUrl={draft.imageUrl}
+                                videoUrl={draft.videoUrl}
                                 userName={userName}
                                 userHandle={userHandle}
                             />

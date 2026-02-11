@@ -8,6 +8,7 @@ interface Props {
     content: string;
     hashtags?: string[];
     imageUrl?: string;
+    videoUrl?: string;
     userName?: string;
     userHandle?: string;
 }
@@ -20,7 +21,7 @@ function renderContentWithHashtags(text: string, color: string): ReactNode[] {
     );
 }
 
-export default function TwitterDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl, userName = "WInTheChat", userHandle = "@winthechat" }: Props) {
+export default function TwitterDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl, videoUrl, userName = "WInTheChat", userHandle = "@winthechat" }: Props) {
     const isPositive = changePct >= 0;
     const initial = userName.charAt(0).toUpperCase();
 
@@ -65,9 +66,16 @@ export default function TwitterDraftPreview({ ticker, changePct, content, hashta
                             </p>
                         </div>
 
-                        {/* Image Card */}
+                        {/* Media Card */}
                         <div className="mt-3 rounded-2xl overflow-hidden border border-[#2f3336]">
-                            {imageUrl ? (
+                            {videoUrl ? (
+                                <video
+                                    src={videoUrl}
+                                    controls
+                                    playsInline
+                                    className="w-full h-[200px] object-cover bg-black"
+                                />
+                            ) : imageUrl ? (
                                 <img
                                     src={imageUrl}
                                     alt={`Generated for ${ticker}`}

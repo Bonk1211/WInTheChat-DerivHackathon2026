@@ -24,21 +24,43 @@ export default function ChatWindow() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const voiceInitiatedRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsCacheRef = useRef<Map<number, string>>(new Map());
   const { isRecording, startRecording, stopRecording } = useVoiceRecorder();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Pre-generate TTS in background so audio is ready when user clicks play
+  const preGenerateTTS = useCallback(async (text: string, index: number) => {
+    try {
+      const blob = await textToSpeech(text);
+      ttsCacheRef.current.set(index, URL.createObjectURL(blob));
+    } catch {
+      // Silent fail — user can still generate on-demand
+    }
+  }, []);
+
   const playTTS = useCallback(async (text: string, index?: number) => {
     try {
       if (index !== undefined) setPlayingIndex(index);
-      const blob = await textToSpeech(text);
-      const url = URL.createObjectURL(blob);
+      let url: string;
+      let cached = false;
+      if (index !== undefined && ttsCacheRef.current.has(index)) {
+        url = ttsCacheRef.current.get(index)!;
+        cached = true;
+      } else {
+        const blob = await textToSpeech(text);
+        url = URL.createObjectURL(blob);
+        if (index !== undefined) {
+          ttsCacheRef.current.set(index, url);
+          cached = true;
+        }
+      }
       const audio = new Audio(url);
       audioRef.current = audio;
       audio.onended = () => {
-        URL.revokeObjectURL(url);
+        if (!cached) URL.revokeObjectURL(url);
         setPlayingIndex(null);
         audioRef.current = null;
       };
@@ -69,10 +91,12 @@ export default function ChatWindow() {
             ...prev,
             { role: "assistant" as const, content: reply, timestamp: new Date().toISOString() },
           ];
-          // Auto-play TTS if message was voice-initiated
+          // Auto-play TTS if voice-initiated, otherwise pre-generate for instant playback
           if (voiceInitiatedRef.current) {
             voiceInitiatedRef.current = false;
             playTTS(reply, newMessages.length - 1);
+          } else {
+            preGenerateTTS(reply, newMessages.length - 1);
           }
           return newMessages;
         });
@@ -90,7 +114,7 @@ export default function ChatWindow() {
         setLoading(false);
       }
     },
-    [input, loading, playTTS]
+    [input, loading, playTTS, preGenerateTTS]
   );
 
   const handleMicClick = async () => {

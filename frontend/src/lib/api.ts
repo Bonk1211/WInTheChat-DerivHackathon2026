@@ -89,6 +89,39 @@ export function generateImage(data: { ticker: string; content: string; platform?
   });
 }
 
+// Video Generation (async start + poll pattern)
+export function startVideoGeneration(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }) {
+  return request<{ job_id: string }>("/api/start-video", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function getVideoStatus(jobId: string) {
+  return request<{ status: string; video_url: string | null; error: string | null }>(`/api/video-status/${jobId}`, {
+    method: "GET",
+  });
+}
+
+/** High-level helper: starts generation then polls until done. */
+export async function generateVideo(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }): Promise<{ video_url: string }> {
+  const { job_id } = await startVideoGeneration(data);
+
+  // Poll every 5 seconds for up to 10 minutes
+  const maxPolls = 120;
+  for (let i = 0; i < maxPolls; i++) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    const status = await getVideoStatus(job_id);
+    if (status.status === "done" && status.video_url) {
+      return { video_url: status.video_url };
+    }
+    if (status.status === "error") {
+      throw new Error(status.error || "Video generation failed");
+    }
+  }
+  throw new Error("Video generation timed out");
+}
+
 // Events
 export function triggerEvent(data: {
   ticker: string;
