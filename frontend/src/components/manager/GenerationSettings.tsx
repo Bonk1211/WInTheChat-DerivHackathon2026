@@ -97,13 +97,24 @@ export default function GenerationSettings({
         <div className="rounded-3xl bg-[var(--card)] shadow-neu-flat flex flex-col overflow-hidden">
             {/* Header */}
             <div className="p-6 border-b border-transparent bg-[var(--card)] rounded-t-3xl">
-                <h2 className="text-xl font-black text-[var(--foreground)] flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[var(--background)] shadow-neu-pressed flex items-center justify-center text-[var(--primary)]">
-                        {/* icon */}
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    </div>
-                    Generation Settings
-                </h2>
+                <div className="p-1.5 rounded-2xl bg-[var(--background)] shadow-neu-pressed grid grid-cols-3 gap-1">
+                    {[
+                        { id: "caption", label: "Caption" },
+                        { id: "poster", label: "Image" },
+                        { id: "video", label: "Video" },
+                    ].map((mode) => (
+                        <button
+                            key={mode.id}
+                            onClick={() => setRepromptMode(mode.id as any)}
+                            className={`flex items-center justify-center py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${repromptMode === mode.id
+                                ? "bg-[var(--card)] shadow-neu-flat text-[var(--primary)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+                                }`}
+                        >
+                            {mode.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             <div className="p-6 space-y-8 flex-1">
@@ -142,25 +153,7 @@ export default function GenerationSettings({
                     </div>
                 </div>
 
-                {/* Action Tabs */}
-                <div className="p-2 rounded-2xl bg-[var(--background)] shadow-neu-pressed grid grid-cols-3 gap-2">
-                    {[
-                        { id: "poster", label: "Image" },
-                        { id: "caption", label: "Caption" },
-                        { id: "video", label: "Video" },
-                    ].map((mode) => (
-                        <button
-                            key={mode.id}
-                            onClick={() => setRepromptMode(mode.id as any)}
-                            className={`flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${repromptMode === mode.id
-                                ? "bg-[var(--card)] shadow-neu-flat text-[var(--primary)]"
-                                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
-                                }`}
-                        >
-                            {mode.label}
-                        </button>
-                    ))}
-                </div>
+
 
                 {/* Content Area based on Mode */}
                 {repromptMode === "poster" && (

@@ -24,7 +24,10 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
     const initial = userName.charAt(0).toUpperCase();
 
     return (
-        <div className="bg-white rounded-lg border border-[#e0e0e0] w-full max-w-[555px] mx-auto font-['-apple-system','BlinkMacSystemFont','Segoe UI',sans-serif] shadow-sm">
+        <div
+            className="bg-white rounded-lg border border-[#e0e0e0] w-full max-w-[555px] mx-auto shadow-sm"
+            style={{ fontFamily: '-apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Fira Sans", Ubuntu, Oxygen, "Oxygen Sans", Cantarell, "Droid Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Lucida Grande", Helvetica, Arial, sans-serif' }}
+        >
             {/* Header */}
             <div className="p-4 pb-0">
                 <div className="flex gap-2">
