@@ -94,49 +94,80 @@ export default function GenerationSettings({
     const isGenerating = isGeneratingImage || isGeneratingVideo;
 
     return (
-        <div className="relative flex flex-col h-full bg-[var(--card)] rounded-xl border border-[var(--card-border)] shadow-[var(--shadow-m)] overflow-hidden">
-            {/* Tab Switcher - Image / Text / Video */}
-            <div className="px-4 pt-4 pb-2">
-                <div className="bg-[var(--background)] p-1 rounded-lg border border-[var(--card-border)] flex">
-                    <button
-                        onClick={() => setRepromptMode("poster")}
-                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-all ${repromptMode === "poster"
-                            ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--card-border)]"
-                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-                            }`}
-                    >
-                        Image
-                    </button>
-                    <button
-                        onClick={() => setRepromptMode("caption")}
-                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-all ${repromptMode === "caption"
-                            ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--card-border)]"
-                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-                            }`}
-                    >
-                        Text
-                    </button>
-                    <button
-                        onClick={() => setRepromptMode("video")}
-                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-all ${repromptMode === "video"
-                            ? "bg-purple-500/10 text-purple-400 shadow-sm border border-purple-500/20"
-                            : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-                            }`}
-                    >
-                        🎬 Video
-                    </button>
-                </div>
+        <div className="rounded-3xl bg-[var(--card)] shadow-neu-flat flex flex-col overflow-hidden">
+            {/* Header */}
+            <div className="p-6 border-b border-transparent bg-[var(--card)] rounded-t-3xl">
+                <h2 className="text-xl font-black text-[var(--foreground)] flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-[var(--background)] shadow-neu-pressed flex items-center justify-center text-[var(--primary)]">
+                        {/* icon */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </div>
+                    Generation Settings
+                </h2>
             </div>
 
-            {/* Scrollable Content Area */}
-            <div className="flex-1 overflow-y-auto px-4 py-2 space-y-6 scrollbar-thin scrollbar-thumb-[var(--card-border)] scrollbar-track-transparent">
+            <div className="p-6 space-y-8 flex-1">
+                {/* Gallery Section */}
+                <PreviouslyGenerated
+                    items={generatedMedia}
+                    onSelect={onSelectFromGallery}
+                    onDelete={onDeleteFromGallery}
+                />
 
-                {/* --- Image Generation Mode --- */}
+                {/* Persona Selector */}
+                <div className="space-y-4">
+                    <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
+                        Persona
+                    </label>
+                    <div className="grid grid-cols-3 gap-4">
+                        {[
+                            { id: "buffett", label: "Warren Buffett" },
+                            { id: "wsb", label: "WallStreetBets" },
+                            { id: "jim_cramer", label: "Jim Cramer" },
+                        ].map((p) => (
+                            <button
+                                key={p.id}
+                                onClick={() => onPersonaChange(p.id)}
+                                className={`relative p-4 rounded-2xl flex flex-col items-center gap-2 transition-all duration-200 ${persona === p.id
+                                    ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)] ring-2 ring-[var(--primary)]/20"
+                                    : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                    }`}
+                            >
+                                <span className="text-sm font-bold text-center">{p.label}</span>
+                                {persona === p.id && (
+                                    <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)]" />
+                                )}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Action Tabs */}
+                <div className="p-2 rounded-2xl bg-[var(--background)] shadow-neu-pressed grid grid-cols-3 gap-2">
+                    {[
+                        { id: "poster", label: "Image" },
+                        { id: "caption", label: "Caption" },
+                        { id: "video", label: "Video" },
+                    ].map((mode) => (
+                        <button
+                            key={mode.id}
+                            onClick={() => setRepromptMode(mode.id as any)}
+                            className={`flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all duration-200 ${repromptMode === mode.id
+                                ? "bg-[var(--card)] shadow-neu-flat text-[var(--primary)]"
+                                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+                                }`}
+                        >
+                            {mode.label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Content Area based on Mode */}
                 {repromptMode === "poster" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                         {/* Aspect Ratio Config */}
                         <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                 Aspect Ratio
                             </label>
                             <div className="grid grid-cols-5 gap-2">
@@ -144,12 +175,12 @@ export default function GenerationSettings({
                                     <button
                                         key={ratio.value}
                                         onClick={() => setAspectRatio(ratio.value)}
-                                        className={`flex flex-col items-center justify-center p-2 rounded-lg border transition-all gap-1 ${aspectRatio === ratio.value
-                                            ? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--primary)]"
-                                            : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-muted)] hover:border-[var(--text-secondary)] hover:text-[var(--foreground)]"
+                                        className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all gap-1 ${aspectRatio === ratio.value
+                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
+                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
                                             }`}
                                     >
-                                        <span className="text-xs font-medium">{ratio.label}</span>
+                                        <span className="text-[10px] font-bold">{ratio.label}</span>
                                     </button>
                                 ))}
                             </div>
@@ -157,272 +188,159 @@ export default function GenerationSettings({
 
                         {/* Style Selector */}
                         <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                 Visual Style
                             </label>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-2 gap-3">
                                 {STYLES.map((style) => (
                                     <button
                                         key={style.name}
                                         onClick={() => setSelectedStyle(style.name)}
-                                        className={`flex items-center gap-2 px-3 py-3 rounded-lg border text-left transition-all ${selectedStyle === style.name
-                                            ? "bg-[var(--foreground)] border-[var(--foreground)] text-[var(--background)] shadow-md transform scale-[1.01]"
-                                            : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:bg-[var(--background-secondary)]"
+                                        className={`px-4 py-3 rounded-xl text-left text-xs font-bold transition-all ${selectedStyle === style.name
+                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
+                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
                                             }`}
                                     >
-                                        <span className="text-xs font-medium">{style.name}</span>
+                                        {style.name}
                                     </button>
                                 ))}
                             </div>
                         </div>
-
-                        {/* Previously Generated Gallery */}
-                        <PreviouslyGenerated
-                            items={(generatedMedia || []).filter(m => m.type === "image")}
-                            onSelect={onSelectFromGallery}
-                            onDelete={onDeleteFromGallery}
-                        />
 
                         {/* Image Prompt */}
                         <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                 Prompt
                             </label>
-                            <div className="relative group">
+                            <div className="relative">
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter" && !e.shiftKey) {
-                                            e.preventDefault();
-                                            onReprompt();
-                                        }
-                                    }}
-                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 px-3 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none placeholder:text-[var(--text-muted)] min-h-[100px] resize-y shadow-sm transition-all group-hover:border-[var(--text-muted)]"
+                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder="Describe your image..."
                                 />
-                                <div className="absolute right-2 bottom-2">
-                                    <span className="text-[10px] text-[var(--text-muted)] bg-[var(--card)] px-1.5 py-0.5 rounded border border-[var(--card-border)]">
-                                        ↵ Enter
-                                    </span>
-                                </div>
+                                <button
+                                    onClick={onReprompt}
+                                    disabled={actionLoading || isGenerating || !repromptText.trim()}
+                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                     </div>
                 )}
 
-                {/* --- Video Generation Mode --- */}
                 {repromptMode === "video" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        {/* Style Selector */}
-                        <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
-                                Visual Style
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                                {STYLES.map((style) => (
-                                    <button
-                                        key={style.name}
-                                        onClick={() => setSelectedStyle(style.name)}
-                                        className={`flex items-center gap-2 px-3 py-3 rounded-lg border text-left transition-all ${selectedStyle === style.name
-                                            ? "bg-purple-600 border-purple-500 text-white shadow-md transform scale-[1.01]"
-                                            : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-purple-500/50 hover:bg-purple-500/5"
-                                            }`}
-                                    >
-                                        <span className="text-xs font-medium">{style.name}</span>
-                                    </button>
-                                ))}
-                            </div>
+                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-purple-50 text-purple-700 text-xs font-bold shadow-neu-pressed">
+                            <span>Video generation takes ~1-2 minutes using Gemini Veo 3</span>
                         </div>
-
-                        {/* Previously Generated Gallery */}
-                        <PreviouslyGenerated
-                            items={(generatedMedia || []).filter(m => m.type === "video")}
-                            onSelect={onSelectFromGallery}
-                            onDelete={onDeleteFromGallery}
-                        />
-
                         {/* Video Prompt */}
                         <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                 Video Prompt
                             </label>
-                            <div className="relative group">
+                            <div className="relative">
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter" && !e.shiftKey) {
-                                            e.preventDefault();
-                                            onReprompt();
-                                        }
-                                    }}
-                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 px-3 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-purple-500 focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] min-h-[100px] resize-y shadow-sm transition-all group-hover:border-purple-500/50"
-                                    placeholder="Describe your video (e.g., 'Stock chart rising with dramatic lighting and cinematic camera movement')..."
+                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
+                                    placeholder="Describe your video..."
                                 />
-                                <div className="absolute right-2 bottom-2">
-                                    <span className="text-[10px] text-[var(--text-muted)] bg-[var(--card)] px-1.5 py-0.5 rounded border border-[var(--card-border)]">
-                                        ↵ Enter
-                                    </span>
-                                </div>
+                                <button
+                                    onClick={onReprompt}
+                                    disabled={actionLoading || isGenerating || !repromptText.trim()}
+                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                    </svg>
+                                </button>
                             </div>
-                        </div>
-
-                        {/* Video generation time warning */}
-                        <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)] bg-purple-500/5 border border-purple-500/10 rounded-lg px-3 py-2">
-                            <span>⏱️</span>
-                            <span>Video generation takes ~1-2 minutes using Gemini Veo 3</span>
                         </div>
                     </div>
                 )}
 
-                {/* --- Caption Text Mode --- */}
                 {repromptMode === "caption" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        {/* Editor Area */}
                         {!noDraft && (
                             <div className="space-y-2">
-                                <div className="flex items-center justify-between px-1">
-                                    <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                                        Content
-                                    </label>
-                                    <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                                        {draft.content.length}
-                                    </span>
-                                </div>
+                                <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
+                                    Content
+                                </label>
                                 <textarea
                                     value={draft.content}
                                     onChange={(e) => onContentChange(e.target.value)}
-                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg p-3 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none placeholder:text-[var(--text-muted)] min-h-[140px] resize-y leading-relaxed shadow-sm scrollbar-thin"
+                                    className="w-full p-4 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[140px] resize-y focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder="Start writing..."
-                                    style={{ fontFamily: 'Inter, sans-serif' }}
                                 />
                             </div>
                         )}
 
-                        {/* Persona Voice */}
-                        <div className="space-y-2">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
-                                Persona Voice
-                            </label>
-                            <PersonaSelector value={persona} onChange={onPersonaChange} />
-                        </div>
-
-                        {/* Unified Magic Input & Chips */}
                         <div className="space-y-3">
-                            <label className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)] ml-1">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
                                 AI Instructions
                             </label>
-
-                            {/* Chips Row */}
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-2">
                                 {CAPTION_CHIPS.map((chip) => (
                                     <button
                                         key={chip}
                                         onClick={() => setRepromptText(chip)}
-                                        className={`px-3 py-1.5 rounded-full text-[11px] font-medium border transition-all ${repromptText === chip
-                                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                                            : "bg-[var(--background)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--foreground)]"
+                                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${repromptText === chip
+                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
+                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
                                             }`}
                                     >
                                         {chip}
                                     </button>
                                 ))}
                             </div>
-
-                            {/* Magic Input */}
-                            <div className="relative group">
+                            <div className="relative">
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    className="w-full bg-[var(--background)] border border-[var(--card-border)] rounded-lg py-3 px-3 text-sm text-[var(--foreground)] focus:ring-1 focus:ring-[var(--primary)] focus:border-[var(--primary)] outline-none placeholder:text-[var(--text-muted)] min-h-[80px] resize-none shadow-sm transition-all group-hover:border-[var(--text-muted)]"
+                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[80px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder={noDraft ? "What should this post be about?" : "Tell AI how to improve this post..."}
                                 />
-                                <div className="absolute right-2 bottom-2">
-                                    <span className="text-[10px] text-[var(--text-muted)] bg-[var(--card)] px-1.5 py-0.5 rounded border border-[var(--card-border)]">
-                                        ↵ Enter
-                                    </span>
-                                </div>
+                                <button
+                                    onClick={noDraft ? onGenerateCaption : onReprompt}
+                                    disabled={actionLoading || isGenerating || !repromptText.trim()}
+                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                     </div>
                 )}
-            </div>
 
-            {/* Action Bar - Fixed at Bottom */}
-            <div className="p-4 bg-[var(--card)] border-t border-[var(--card-border)] space-y-3">
-                {/* Primary Action */}
-                <button
-                    onClick={
-                        repromptMode === "poster"
-                            ? onGenerateImage
-                            : repromptMode === "video"
-                                ? onGenerateVideo
-                                : (noDraft ? onGenerateCaption : onReprompt)
-                    }
-                    disabled={actionLoading || isGenerating || (!repromptText.trim() && noDraft)}
-                    className={`w-full py-3 rounded-lg text-sm font-semibold shadow-lg transition-all flex items-center justify-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed ${repromptMode === "video"
-                        ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white shadow-purple-500/20"
-                        : repromptMode === "poster"
-                            ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-500/20"
-                            : "bg-[var(--foreground)] text-[var(--background)] hover:bg-[var(--foreground)]/90 shadow-[var(--shadow-primary)]"
-                        }`}
-                >
-                    {isGenerating ? (
-                        <>
-                            <span className="animate-spin">⟳</span>
-                            {isGeneratingVideo ? "Generating Video..." : "Generating Image..."}
-                        </>
-                    ) : (
-                        <>
-                            {repromptMode === "video"
-                                ? "🎬 Generate Video"
-                                : repromptMode === "poster"
-                                    ? "Generate Image"
-                                    : (noDraft ? "Generate Draft" : "✨ Update with AI")
-                            }
-                        </>
-                    )}
-                </button>
 
             </div>
 
-            {/* Image Generation Loading Modal */}
-            {isGeneratingImage && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl">
-                    <div className="flex flex-col items-center gap-4 p-6 rounded-xl bg-[var(--card)] border border-[var(--card-border)] shadow-2xl">
-                        <div className="relative h-12 w-12">
-                            <div className="absolute inset-0 rounded-full border-2 border-purple-500/30" />
-                            <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-purple-500 animate-spin" />
-                        </div>
-                        <p className="text-sm font-medium text-[var(--foreground)]">Generating image...</p>
-                        <p className="text-xs text-[var(--text-muted)]">This may take a moment</p>
-                    </div>
-                </div>
-            )}
-
-            {/* Video Generation Loading Modal */}
-            {isGeneratingVideo && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl">
-                    <div className="flex flex-col items-center gap-4 p-6 rounded-xl bg-[var(--card)] border border-purple-500/20 shadow-2xl">
-                        <div className="relative h-12 w-12">
-                            <div className="absolute inset-0 rounded-full border-2 border-purple-500/30" />
-                            <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-purple-400 animate-spin" />
-                        </div>
-                        <p className="text-sm font-medium text-purple-400">🎬 Generating video with Veo 3...</p>
-                        <p className="text-xs text-[var(--text-muted)]">This may take 1-2 minutes</p>
-                        <div className="flex gap-1 mt-1">
-                            {[0, 1, 2].map(i => (
-                                <div
-                                    key={i}
-                                    className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-bounce"
-                                    style={{ animationDelay: `${i * 0.2}s` }}
-                                />
-                            ))}
+            {/* Loading Overlay */}
+            {
+                (isGeneratingImage || isGeneratingVideo) && (
+                    <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--background)]/80 backdrop-blur-sm">
+                        <div className="flex flex-col items-center gap-6 p-8 rounded-3xl bg-[var(--card)] shadow-neu-flat">
+                            <div className="relative h-16 w-16">
+                                <div className="absolute inset-0 rounded-full border-4 border-[var(--primary)]/20" />
+                                <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[var(--primary)] animate-spin" />
+                            </div>
+                            <p className="text-lg font-bold text-[var(--foreground)]">
+                                {isGeneratingVideo ? "Generating Video..." : "Generating Image..."}
+                            </p>
                         </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )
+            }
+        </div >
     );
 }

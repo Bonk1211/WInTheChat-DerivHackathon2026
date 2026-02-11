@@ -82,6 +82,10 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
                         src={imageUrl}
                         alt={`Generated for ${ticker}`}
                         className="w-full h-[280px] object-cover"
+                        onError={(e) => {
+                            console.error("Image load error:", e);
+                            e.currentTarget.style.display = 'none'; // simple fallback
+                        }}
                     />
                 ) : (
                     <div className={`w-full h-[280px] flex items-center justify-center ${isPositive ? "bg-gradient-to-br from-green-50 to-white" : "bg-gradient-to-br from-red-50 to-white"}`}>

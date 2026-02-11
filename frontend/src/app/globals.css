@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
+/* @plugin "@tailwindcss/typography"; */
 
 /* ============================================
    WInTheChat — Deriv-Inspired Design System
@@ -107,7 +107,44 @@
   --z-modal-backdrop: 400;
   --z-modal: 500;
   --z-tooltip: 700;
+  --z-tooltip: 700;
   --z-notification: 800;
+}
+
+/* ---- Neumorphic Theme (Scoped) ---- */
+.neumorphic {
+  --background: #f0f3fa;
+  --foreground: #374151;
+  --card: #f0f3fa;
+  --card-foreground: #374151;
+  --card-border: transparent;
+  --primary: #ff1493;
+  --primary-foreground: #ffffff;
+  --text-muted: #6b7280;
+  --text-secondary: #4b5563;
+
+  /* Shadows */
+  --shadow-neu-flat: 8px 8px 16px #d1d9e6, -8px -8px 16px #ffffff;
+  --shadow-neu-pressed: inset 8px 8px 16px #d1d9e6, inset -8px -8px 16px #ffffff;
+  --shadow-neu-hover: 6px 6px 12px #d1d9e6, -6px -6px 12px #ffffff;
+  --shadow-neu-icon: inset 6px 6px 12px #d1d9e6, inset -6px -6px 12px #ffffff;
+}
+
+/* Neumorphic Utilities */
+.shadow-neu-flat {
+  box-shadow: var(--shadow-neu-flat);
+}
+
+.shadow-neu-pressed {
+  box-shadow: var(--shadow-neu-pressed);
+}
+
+.shadow-neu-hover {
+  box-shadow: var(--shadow-neu-hover);
+}
+
+.shadow-neu-icon {
+  box-shadow: var(--shadow-neu-icon);
 }
 
 /* ---- Base Styles ---- */
