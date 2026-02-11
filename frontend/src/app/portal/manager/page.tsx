@@ -15,6 +15,7 @@ import {
 } from "@/components/manager/PreviouslyGenerated";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
 import { getActiveUserName } from "@/lib/user";
+import ThemeToggle from "@/components/manager/ThemeToggle";
 
 interface Draft {
   id: string;
@@ -155,6 +156,24 @@ export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
   const [persona, setPersona] = useState("neutral");
   const userName = getActiveUserName() || "WInTheChat";
+
+  // Theme state
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+  };
 
   // Draft state — starts empty, populated by real events
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -532,7 +551,7 @@ export default function ManagerPortal() {
   };
 
   return (
-    <div className="neumorphic bg-[var(--background)] text-[var(--foreground)] min-h-screen p-6 space-y-6 flex flex-col font-mono">
+    <div className={`neumorphic ${theme === "dark" ? "dark" : ""} bg-[var(--background)] text-[var(--foreground)] min-h-screen p-6 space-y-6 flex flex-col font-mono transition-colors duration-300`}>
       {/* Top controls */}
       <div className="flex items-center justify-between rounded-3xl bg-[var(--card)] px-8 py-5 shadow-neu-flat">
         {/* ... (unchanged) */}
@@ -552,6 +571,8 @@ export default function ManagerPortal() {
             {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
             <span>{connected ? "System Online" : "Offline"}</span>
           </div>
+
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>
 
         {/* Right: Post Actions - REMOVED (moved to LivePreview) */}
