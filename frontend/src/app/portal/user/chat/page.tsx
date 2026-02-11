@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
-import { sendTestChat, transcribeAudio, textToSpeechStream } from "@/lib/api";
+import { sendTestChat, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 
@@ -196,14 +196,18 @@ function ChatPageInner() {
       const apiMessages = newMessages.map(({ role, content }) => ({ role, content }));
       sendTestChat(apiMessages)
         .then(({ reply, tool_calls }) => {
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: "assistant",
-              content: reply,
-              toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
-            },
-          ]);
+          setMessages((prev) => {
+            const newMessages = [
+              ...prev,
+              {
+                role: "assistant" as const,
+                content: reply,
+                toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
+              },
+            ];
+            preGenerateTTS(reply, newMessages.length - 1);
+            return newMessages;
+          });
         })
         .catch((err) => {
           setMessages((prev) => [
@@ -251,6 +255,16 @@ function ChatPageInner() {
       audioContextRef.current = null;
     }
     setPlayingIndex(null);
+  }, []);
+
+  // Pre-generate TTS in background so audio is ready when user clicks play
+  const preGenerateTTS = useCallback(async (text: string, index: number) => {
+    try {
+      const blob = await textToSpeech(text);
+      ttsCacheRef.current.set(index, URL.createObjectURL(blob));
+    } catch {
+      // Silent fail — user can still generate on-demand
+    }
   }, []);
 
   const playTTS = useCallback(async (text: string, index?: number) => {
@@ -378,10 +392,12 @@ function ChatPageInner() {
             toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
           },
         ];
-        // Auto-play TTS if message was voice-initiated
+        // Auto-play TTS if voice-initiated, otherwise pre-generate for instant playback
         if (voiceInitiatedRef.current) {
           voiceInitiatedRef.current = false;
           playTTS(reply, newMessages.length - 1);
+        } else {
+          preGenerateTTS(reply, newMessages.length - 1);
         }
         return newMessages;
       });
@@ -398,7 +414,7 @@ function ChatPageInner() {
     } finally {
       setLoading(false);
     }
-  }, [input, loading, messages, playTTS]);
+  }, [input, loading, messages, playTTS, preGenerateTTS]);
 
   const handleMicClick = async () => {
     if (isRecording) {
@@ -531,10 +547,14 @@ function ChatPageInner() {
                   setLoading(true);
                   sendTestChat([...messages, userMsg].map(({ role, content }) => ({ role, content })), getActiveUserId())
                     .then(({ reply, tool_calls }) => {
-                      setMessages((prev) => [
-                        ...prev,
-                        { role: "assistant", content: reply, toolCalls: tool_calls.length > 0 ? tool_calls : undefined },
-                      ]);
+                      setMessages((prev) => {
+                        const newMessages = [
+                          ...prev,
+                          { role: "assistant" as const, content: reply, toolCalls: tool_calls.length > 0 ? tool_calls : undefined },
+                        ];
+                        preGenerateTTS(reply, newMessages.length - 1);
+                        return newMessages;
+                      });
                     })
                     .catch((err) => {
                       setMessages((prev) => [

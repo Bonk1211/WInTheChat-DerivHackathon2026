@@ -6,7 +6,13 @@ import GenerationSettings from "@/components/manager/GenerationSettings";
 import LivePreview from "@/components/manager/LivePreview";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
-import { generateCaption, generateImage, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
+import { generateCaption, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
+import {
+  GeneratedMediaItem,
+  loadGeneratedMedia,
+  addGeneratedMedia,
+  removeGeneratedMedia,
+} from "@/components/manager/PreviouslyGenerated";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
 import { getActiveUserName } from "@/lib/user";
 
@@ -20,6 +26,7 @@ interface Draft {
   event_summary?: string;
   correlation_score?: number;
   imageUrl?: string;
+  videoUrl?: string;
 }
 
 // ── DEMO HACK: Hardcoded newsletter events for hackathon demo ──────────────
@@ -159,11 +166,18 @@ export default function ManagerPortal() {
   const [eventsLoading, setEventsLoading] = useState(true);
 
   // Generation settings state
-  const [repromptMode, setRepromptMode] = useState<"caption" | "poster">("poster");
+  const [repromptMode, setRepromptMode] = useState<"caption" | "poster" | "video">("poster");
   const [selectedStyle, setSelectedStyle] = useState("Modern Flat Vector");
   const [repromptText, setRepromptText] = useState("");
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [generatedMedia, setGeneratedMedia] = useState<GeneratedMediaItem[]>([]);
+
+  // Load gallery from localStorage on mount
+  useEffect(() => {
+    setGeneratedMedia(loadGeneratedMedia());
+  }, []);
 
   // Use connected state for the status indicator
   const { events, connected } = useWebSocket();
@@ -297,7 +311,7 @@ export default function ManagerPortal() {
             : d
         ));
         setRepromptText("");
-      } else {
+      } else if (repromptMode === "poster") {
         setIsGeneratingImage(true);
         const response = await generateImage({
           ticker: currentDraft.ticker,
@@ -309,15 +323,37 @@ export default function ManagerPortal() {
         setDrafts(prev =>
           prev.map(d =>
             d.id === currentDraft.id
-              ? { ...d, imageUrl: response.image_url }
+              ? { ...d, imageUrl: response.image_url, videoUrl: undefined }
               : d
           )
         );
+        saveToGallery("image", response.image_url, repromptText);
         setRepromptText("");
         setIsGeneratingImage(false);
+      } else {
+        // Video mode
+        setIsGeneratingVideo(true);
+        const response = await generateVideo({
+          ticker: currentDraft.ticker,
+          content: currentDraft.content,
+          platform: currentDraft.platform,
+          style: selectedStyle,
+          manual_prompt: repromptText
+        });
+        setDrafts(prev =>
+          prev.map(d =>
+            d.id === currentDraft.id
+              ? { ...d, videoUrl: response.video_url, imageUrl: undefined }
+              : d
+          )
+        );
+        saveToGallery("video", response.video_url, repromptText);
+        setRepromptText("");
+        setIsGeneratingVideo(false);
       }
     } catch {
       setIsGeneratingImage(false);
+      setIsGeneratingVideo(false);
     } finally {
       setActionLoading(false);
     }
@@ -336,10 +372,11 @@ export default function ManagerPortal() {
       setDrafts(prev =>
         prev.map(d =>
           d.id === currentDraft.id
-            ? { ...d, imageUrl: response.image_url }
+            ? { ...d, imageUrl: response.image_url, videoUrl: undefined }
             : d
         )
       );
+      saveToGallery("image", response.image_url);
     } catch (error) {
       console.error("Image generation failed", error);
     } finally {
@@ -373,6 +410,72 @@ export default function ManagerPortal() {
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleGenerateVideo = async () => {
+    if (!currentDraft) return;
+    setIsGeneratingVideo(true);
+    try {
+      const response = await generateVideo({
+        ticker: currentDraft.ticker,
+        content: currentDraft.content,
+        platform: currentDraft.platform,
+        style: selectedStyle,
+      });
+      setDrafts(prev =>
+        prev.map(d =>
+          d.id === currentDraft.id
+            ? { ...d, videoUrl: response.video_url, imageUrl: undefined }
+            : d
+        )
+      );
+      saveToGallery("video", response.video_url);
+    } catch (error) {
+      console.error("Video generation failed", error);
+    } finally {
+      setIsGeneratingVideo(false);
+    }
+  };
+
+  // Gallery helpers
+  const saveToGallery = (type: "image" | "video", url: string, prompt?: string) => {
+    const item: GeneratedMediaItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      type,
+      url,
+      style: selectedStyle,
+      prompt,
+      ticker: currentDraft?.ticker,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = addGeneratedMedia(item);
+    setGeneratedMedia(updated);
+  };
+
+  const handleSelectFromGallery = (item: GeneratedMediaItem) => {
+    if (!currentDraft) return;
+    if (item.type === "image") {
+      setDrafts(prev =>
+        prev.map(d =>
+          d.id === currentDraft.id
+            ? { ...d, imageUrl: item.url, videoUrl: undefined }
+            : d
+        )
+      );
+    } else {
+      setDrafts(prev =>
+        prev.map(d =>
+          d.id === currentDraft.id
+            ? { ...d, videoUrl: item.url, imageUrl: undefined }
+            : d
+        )
+      );
+    }
+  };
+
+  const handleDeleteFromGallery = (id: string) => {
+    const updated = removeGeneratedMedia(id);
+    setGeneratedMedia(updated);
   };
 
   const handleContentChange = (content: string) => {
@@ -467,6 +570,7 @@ export default function ManagerPortal() {
           <GenerationSettings
             draft={currentDraft}
             isGeneratingImage={isGeneratingImage}
+            isGeneratingVideo={isGeneratingVideo}
             repromptMode={repromptMode}
             setRepromptMode={setRepromptMode}
             selectedStyle={selectedStyle}
@@ -476,12 +580,16 @@ export default function ManagerPortal() {
             onReprompt={handleReprompt}
             onGenerateCaption={handleGenerateCaption}
             onGenerateImage={handleGenerateImage}
+            onGenerateVideo={handleGenerateVideo}
             onContentChange={handleContentChange}
             onApprove={handleApprove}
             onDecline={handleDecline}
             actionLoading={actionLoading}
             persona={persona}
             onPersonaChange={setPersona}
+            generatedMedia={generatedMedia}
+            onSelectFromGallery={handleSelectFromGallery}
+            onDeleteFromGallery={handleDeleteFromGallery}
           />
         </div>
 

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.routers import analysis, trades, content, chat, users, test_chat, auth, image, events, memory, speech
+from backend.app.routers import analysis, trades, content, chat, users, test_chat, auth, image, video, events, memory, speech
 from backend.app.ws.manager import ws_router
 
 app = FastAPI(title="WInTheChat", version="0.1.0")
@@ -22,6 +22,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(test_chat.router, prefix="/api")
 app.include_router(image.router, prefix="/api")
+app.include_router(video.router, prefix="/api")
 app.include_router(events.router, prefix="/api")
 app.include_router(memory.router, prefix="/api")
 app.include_router(speech.router, prefix="/api")
