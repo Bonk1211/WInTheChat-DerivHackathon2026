@@ -107,6 +107,15 @@ async def get_all_memories(user_id: str) -> list[dict]:
     return []
 
 
+async def update_memory(memory_id: str, text: str, metadata: dict | None = None) -> dict:
+    """Update a specific memory by ID."""
+    client = get_memory_client()
+    kwargs = {"memory_id": memory_id, "text": text}
+    if metadata:
+        kwargs["metadata"] = metadata
+    return client.update(**kwargs)
+
+
 async def delete_memory(memory_id: str) -> dict:
     """Delete a specific memory by ID."""
     client = get_memory_client()

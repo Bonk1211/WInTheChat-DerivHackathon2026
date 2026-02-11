@@ -55,20 +55,15 @@ export function updateContentDraft(id: string, data: { status?: string; reprompt
   });
 }
 
-// Chat
-export function sendChatMessage(userId: string, message: string) {
-  return request<{ reply: string }>("/api/chat", {
-    method: "POST",
-    body: JSON.stringify({ user_id: userId, message }),
-  });
-}
-
-// Test Chat (LLM + MCP tools + Mem0 memory)
-export function sendTestChat(messages: { role: string; content: string }[], userId?: string) {
+// Chat (LLM + MCP tools + Mem0 memory)
+export function sendChatMessage(
+  messages: { role: string; content: string }[],
+  userId?: string
+) {
   return request<{
     reply: string;
     tool_calls: { name: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[];
-  }>("/api/test-chat", {
+  }>("/api/chat", {
     method: "POST",
     body: JSON.stringify({ messages, user_id: userId || "demo-user" }),
   });

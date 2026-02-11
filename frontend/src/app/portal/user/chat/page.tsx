@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
-import { sendTestChat, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
+import { sendChatMessage, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 
@@ -194,7 +194,7 @@ function ChatPageInner() {
 
       // Send the auto-question to get AI response
       const apiMessages = newMessages.map(({ role, content }) => ({ role, content }));
-      sendTestChat(apiMessages)
+      sendChatMessage(apiMessages)
         .then(({ reply, tool_calls }) => {
           setMessages((prev) => {
             const newMessages = [
@@ -381,7 +381,7 @@ function ChatPageInner() {
         content,
       }));
 
-      const { reply, tool_calls } = await sendTestChat(apiMessages, getActiveUserId());
+      const { reply, tool_calls } = await sendChatMessage(apiMessages, getActiveUserId());
 
       setMessages((prev) => {
         const newMessages = [
@@ -545,7 +545,7 @@ function ChatPageInner() {
                   setMessages((prev) => [...prev, userMsg]);
                   setInput("");
                   setLoading(true);
-                  sendTestChat([...messages, userMsg].map(({ role, content }) => ({ role, content })), getActiveUserId())
+                  sendChatMessage([...messages, userMsg].map(({ role, content }) => ({ role, content })), getActiveUserId())
                     .then(({ reply, tool_calls }) => {
                       setMessages((prev) => {
                         const newMessages = [
