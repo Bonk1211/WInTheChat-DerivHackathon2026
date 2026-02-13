@@ -56,11 +56,11 @@ export default function TickerCards({ tickers }: Props) {
   if (!tickers.length) return null;
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 h-full">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 h-full w-full">
       {tickers.map((ticker) => (
         <div
           key={ticker}
-          className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden"
+          className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden min-w-0"
           style={{ minHeight: "178px" }}
         >
           <TradingViewWidget symbol={ticker} />

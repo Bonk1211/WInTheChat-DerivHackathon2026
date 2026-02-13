@@ -1,5 +1,6 @@
 """Podcast endpoints - daily market briefing generation and playback."""
 
+import asyncio
 import logging
 
 import base64
@@ -10,6 +11,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from sse_starlette.sse import EventSourceResponse
 
 router = APIRouter(tags=["podcast"])
 logger = logging.getLogger(__name__)
@@ -73,6 +75,127 @@ async def generate_podcast(body: PodcastGenerateRequest):
         raise HTTPException(status_code=500, detail=f"Podcast generation failed: {str(e)}")
 
 
+@router.post("/podcast/generate/stream")
+async def generate_podcast_stream(body: PodcastGenerateRequest):
+    """Generate podcast with real-time SSE progress updates.
+
+    Streams progress events like:
+      data: {"step": "Fetching market news", "pct": 10}
+    Final event contains the full podcast result:
+      data: {"step": "Complete", "pct": 100, "result": {...}}
+    """
+    from backend.app.services.podcast import get_or_generate_daily_podcast
+
+    progress_queue: asyncio.Queue = asyncio.Queue()
+
+    def on_progress(step: str, pct: int) -> None:
+        progress_queue.put_nowait({"step": step, "pct": pct})
+
+    user_name = "trader"
+    try:
+        from backend.app.services.supabase_client import get_supabase
+        sb = get_supabase()
+        actual_user_id = body.user_id
+        if body.user_id == "demo-user":
+            user_resp = sb.table("users").select("id, name").eq("email", "demo@winthechat.ai").single().execute()
+            if user_resp.data:
+                actual_user_id = user_resp.data["id"]
+                user_name = user_resp.data.get("name", "trader")
+        else:
+            user_resp = sb.table("users").select("name").eq("id", body.user_id).single().execute()
+            if user_resp.data:
+                user_name = user_resp.data.get("name", "trader")
+    except Exception:
+        actual_user_id = body.user_id
+
+    async def event_generator():
+        # Start the generation task in the background
+        gen_task = asyncio.create_task(
+            get_or_generate_daily_podcast(
+                user_id=actual_user_id,
+                tickers=body.tickers,
+                voice=body.voice,
+                user_name=user_name,
+                on_progress=on_progress,
+            )
+        )
+
+        last_pct = -1
+        while not gen_task.done():
+            try:
+                msg = await asyncio.wait_for(progress_queue.get(), timeout=1.0)
+                if msg["pct"] != last_pct:
+                    last_pct = msg["pct"]
+                    yield {"data": json.dumps(msg)}
+            except asyncio.TimeoutError:
+                # Send heartbeat to keep connection alive
+                continue
+
+        # Drain remaining progress events
+        while not progress_queue.empty():
+            msg = progress_queue.get_nowait()
+            yield {"data": json.dumps(msg)}
+
+        # Get the result (or raise if failed)
+        try:
+            result = gen_task.result()
+            yield {"data": json.dumps({"step": "Complete", "pct": 100, "result": result})}
+        except Exception as e:
+            yield {"data": json.dumps({"step": "Error", "pct": -1, "error": str(e)})}
+
+    return EventSourceResponse(event_generator())
+
+
+@router.get("/podcast/history")
+async def get_podcast_history(
+    user_id: str = Query(..., description="User ID"),
+    limit: int = Query(30, description="Maximum number of podcasts to return"),
+):
+    """Get podcast history for a user.
+
+    Returns list of all past podcasts, ordered by date descending (newest first).
+    Each entry includes date, tickers, event_count, duration, but NOT the full script or audio.
+    """
+    from backend.app.services.supabase_client import get_supabase
+    
+    actual_user_id = user_id
+    try:
+        if user_id == "demo-user":
+            sb = get_supabase()
+            user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+            if user_resp.data:
+                actual_user_id = user_resp.data["id"]
+    except Exception:
+        pass
+
+    try:
+        sb = get_supabase()
+        resp = (
+            sb.table("daily_podcasts")
+            .select("id, podcast_date, tickers, event_count, duration_estimate, created_at")
+            .eq("user_id", actual_user_id)
+            .order("podcast_date", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        
+        podcasts = []
+        for row in resp.data or []:
+            podcasts.append({
+                "id": row.get("id", ""),
+                "date": row.get("podcast_date", ""),
+                "tickers": row.get("tickers", []),
+                "event_count": row.get("event_count", 0),
+                "duration_estimate": row.get("duration_estimate", ""),
+                "created_at": row.get("created_at", ""),
+            })
+        
+        return {"podcasts": podcasts, "count": len(podcasts)}
+    except Exception as e:
+        logger.error("[Podcast] Failed to fetch history: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to fetch podcast history")
+
+
 @router.get("/podcast/daily")
 async def get_daily_podcast(
     user_id: str = Query(..., description="User ID"),
@@ -99,6 +222,13 @@ async def get_daily_podcast(
     if not cached:
         raise HTTPException(status_code=404, detail="No podcast found for this date")
 
+    news_data_raw = cached.get("news_data", "[]")
+    news_data = json.loads(news_data_raw) if isinstance(news_data_raw, str) else news_data_raw
+    kt_raw = cached.get("key_takeaways", "[]")
+    key_takeaways = json.loads(kt_raw) if isinstance(kt_raw, str) else (kt_raw or [])
+    ch_raw = cached.get("chapters", "[]")
+    chapters = json.loads(ch_raw) if isinstance(ch_raw, str) else (ch_raw or [])
+
     return {
         "id": cached.get("id", ""),
         "script": cached.get("script", ""),
@@ -106,6 +236,9 @@ async def get_daily_podcast(
         "event_count": cached.get("event_count", 0),
         "duration_estimate": cached.get("duration_estimate", ""),
         "tickers": cached.get("tickers", []),
+        "news_data": news_data,
+        "key_takeaways": key_takeaways,
+        "chapters": chapters,
     }
 
 
