@@ -36,7 +36,6 @@ export default function AskAnalystChat({ userId, scriptContext }: Props) {
     setLoading(true);
 
     try {
-      // Build context-aware messages
       const contextPrefix =
         "The user is asking about today's daily market briefing podcast. " +
         "Here is a summary of today's transcript for reference:\n\n" +
@@ -69,7 +68,6 @@ export default function AskAnalystChat({ userId, scriptContext }: Props) {
 
   return (
     <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
-      {/* Toggle header */}
       <button
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-2 px-4 py-3 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--foreground)]"
@@ -83,7 +81,6 @@ export default function AskAnalystChat({ userId, scriptContext }: Props) {
 
       {expanded && (
         <div className="border-t border-[var(--card-border)]">
-          {/* Messages */}
           {messages.length > 0 && (
             <div
               ref={scrollRef}
@@ -118,8 +115,6 @@ export default function AskAnalystChat({ userId, scriptContext }: Props) {
               )}
             </div>
           )}
-
-          {/* Input */}
           <div className="flex items-center gap-2 border-t border-[var(--card-border)] px-4 py-3">
             <input
               value={input}

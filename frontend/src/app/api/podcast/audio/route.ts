@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const res = await fetch(`${BACKEND_URL}/api/podcast/daily/audio?${params}`, {
-      signal: AbortSignal.timeout(60_000), // 1 min
+      signal: AbortSignal.timeout(60_000),
     });
 
     if (!res.ok) {

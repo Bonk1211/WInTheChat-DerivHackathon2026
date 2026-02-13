@@ -1,5 +1,7 @@
 """Podcast endpoints - daily market briefing generation and playback."""
 
+import logging
+
 import base64
 import io
 import json
@@ -10,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 router = APIRouter(tags=["podcast"])
+logger = logging.getLogger(__name__)
 
 
 class PodcastGenerateRequest(BaseModel):
@@ -41,13 +44,10 @@ async def generate_podcast(body: PodcastGenerateRequest):
     """
     from backend.app.services.podcast import get_or_generate_daily_podcast
 
-    # Resolve user name for personalization
     user_name = "trader"
     try:
         from backend.app.services.supabase_client import get_supabase
         sb = get_supabase()
-
-        # Resolve demo-user alias
         actual_user_id = body.user_id
         if body.user_id == "demo-user":
             user_resp = sb.table("users").select("id, name").eq("email", "demo@winthechat.ai").single().execute()
@@ -84,8 +84,6 @@ async def get_daily_podcast(
     Returns 404 if no podcast exists for that date.
     """
     from backend.app.services.podcast import load_podcast_from_supabase
-
-    # Resolve demo-user alias
     actual_user_id = user_id
     try:
         if user_id == "demo-user":
@@ -123,8 +121,6 @@ async def clear_podcast_cache(
     try:
         supabase = get_supabase()
         target_date = date or datetime.now().strftime("%Y-%m-%d")
-        
-        # Check what's there
         result = supabase.table("daily_podcasts")\
             .select("id, podcast_date, tickers, event_count, created_at, news_data")\
             .eq("user_id", user_id)\
@@ -136,8 +132,6 @@ async def clear_podcast_cache(
         
         cached_info = result.data[0]
         news_data_preview = cached_info.get("news_data", "[]")[:200] if cached_info.get("news_data") else "None"
-        
-        # Delete it
         supabase.table("daily_podcasts")\
             .delete()\
             .eq("user_id", user_id)\
@@ -170,8 +164,6 @@ async def get_podcast_audio(
     (useful when Supabase save failed due to schema issues).
     """
     from backend.app.services.podcast import load_podcast_from_supabase, get_cached_audio
-
-    # Resolve demo-user alias
     actual_user_id = user_id
     try:
         if user_id == "demo-user":
@@ -183,7 +175,6 @@ async def get_podcast_audio(
     except Exception:
         pass
 
-    # Strategy 1: Load from Supabase
     cached = await load_podcast_from_supabase(actual_user_id, date)
     if cached:
         audio_b64 = cached.get("audio_base64")
@@ -196,9 +187,8 @@ async def get_podcast_audio(
                     headers={"Content-Disposition": "inline; filename=podcast.wav"},
                 )
             except Exception:
-                pass  # Fall through to in-memory cache
+                pass
 
-    # Strategy 2: In-memory cache (fallback when Supabase save failed)
     mem_audio = get_cached_audio(actual_user_id, date)
     if mem_audio:
         return StreamingResponse(

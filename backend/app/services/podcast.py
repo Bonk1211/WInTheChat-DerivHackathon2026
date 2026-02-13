@@ -55,11 +55,6 @@ DEMO_NEWSLETTER_EVENTS = [
     },
 ]
 
-# ---------------------------------------------------------------------------
-# Finnhub news fetching
-# ---------------------------------------------------------------------------
-
-# Mock data for when API key is not available
 MOCK_COMPANY_NEWS = {
     "NVDA": [
         {
@@ -128,8 +123,7 @@ async def fetch_finnhub_news(tickers: list[str], date: str | None = None) -> lis
     all_articles: list[dict] = []
 
     if not api_key:
-        logger.warning("[Podcast] ⚠️  FINHNHUB_API_KEY not set — using MOCK news data")
-        # Return mock data
+        logger.warning("[Podcast] FINHNHUB_API_KEY not set — using mock news data")
         for ticker in tickers:
             mock = MOCK_COMPANY_NEWS.get(ticker.upper(), [])
             for article in mock:
@@ -164,15 +158,13 @@ async def fetch_finnhub_news(tickers: list[str], date: str | None = None) -> lis
                             "ticker": ticker.upper(),
                             "type": "company",
                         })
-                    logger.info("[Podcast] ✓ Fetched %d articles for %s from FINNHUB API", min(len(data), 5), ticker.upper())
+                    logger.info("[Podcast] Fetched %d articles for %s from Finnhub", min(len(data), 5), ticker.upper())
             except Exception as e:
                 logger.error("[Podcast] Failed to fetch company news for %s: %s", ticker, e)
-                # Use mock fallback for this ticker
                 mock = MOCK_COMPANY_NEWS.get(ticker.upper(), [])
                 for article in mock:
                     all_articles.append({**article, "ticker": ticker.upper(), "type": "company"})
 
-        # Fetch general market news
         try:
             resp = await client.get(
                 f"{FINNHUB_BASE}/news",
@@ -191,7 +183,7 @@ async def fetch_finnhub_news(tickers: list[str], date: str | None = None) -> lis
                         "ticker": "MARKET",
                         "type": "general",
                     })
-                logger.info("[Podcast] ✓ Fetched %d general market news articles from FINNHUB API", min(len(data), 5))
+                logger.info("[Podcast] Fetched %d general market news articles from Finnhub", min(len(data), 5))
         except Exception as e:
             logger.error("[Podcast] Failed to fetch market news: %s", e)
             for article in MOCK_MARKET_NEWS:
@@ -199,10 +191,6 @@ async def fetch_finnhub_news(tickers: list[str], date: str | None = None) -> lis
 
     return all_articles
 
-
-# ---------------------------------------------------------------------------
-# Script generation
-# ---------------------------------------------------------------------------
 
 PODCAST_SCRIPT_PROMPT = """\
 You are a professional yet approachable market analyst hosting a daily podcast called \
@@ -269,7 +257,6 @@ async def generate_podcast_script(
     client = get_llm_client()
     today = datetime.now().strftime("%B %d, %Y")
 
-    # Format news data for the prompt
     news_text = ""
     for article in news:
         ticker_label = article.get("ticker", "MARKET")
@@ -277,7 +264,6 @@ async def generate_podcast_script(
         news_text += f"(Source: {article.get('source', 'Unknown')}) — "
         news_text += f"{article.get('summary', '')}\n\n"
 
-    # Format newsletter events
     events_text = ""
     for event in newsletter_events:
         events_text += f"[{event.get('ticker', '')}] {event.get('headline', '')} "
@@ -302,13 +288,9 @@ async def generate_podcast_script(
     )
 
     script = response.choices[0].message.content.strip()
-    logger.info("[Podcast] ✍️  Generated script via GEMINI LLM: %d characters, ~%d words", len(script), len(script.split()))
+    logger.info("[Podcast] Generated script: %d characters", len(script))
     return script
 
-
-# ---------------------------------------------------------------------------
-# Chapters + Key Takeaways extraction
-# ---------------------------------------------------------------------------
 
 ANALYSIS_PROMPT = """\
 You are an assistant that analyzes podcast transcripts and produces structured metadata.
@@ -369,7 +351,6 @@ async def extract_chapters_and_takeaways(script: str) -> dict:
             logger.warning("[Podcast] LLM returned empty response for chapters extraction")
             return {"key_takeaways": [], "chapters": []}
 
-        # Strip markdown fences if present
         if raw.startswith("```"):
             lines = raw.split("\n")
             raw = "\n".join(lines[1:])  # Remove first line (```json)
@@ -385,13 +366,7 @@ async def extract_chapters_and_takeaways(script: str) -> dict:
         return {"key_takeaways": takeaways, "chapters": chapters}
     except Exception as e:
         logger.error("[Podcast] Failed to extract chapters/takeaways: %s", e)
-        # Fallback: no chapters/takeaways
         return {"key_takeaways": [], "chapters": []}
-
-
-# ---------------------------------------------------------------------------
-# Audio generation
-# ---------------------------------------------------------------------------
 
 
 def _concatenate_wav_chunks(chunks: list[bytes]) -> bytes:
@@ -417,7 +392,6 @@ def _concatenate_wav_chunks(chunks: list[bytes]) -> bytes:
             logger.warning("[Podcast] Failed to read WAV chunk: %s", e)
             continue
 
-    # Write combined PCM to a single WAV
     out = io.BytesIO()
     with wave.open(out, "wb") as wf:
         wf.setnchannels(channels)
@@ -503,24 +477,17 @@ async def generate_podcast_audio(script: str, voice: str = "Kore") -> bytes:
     if len(chunks) == 1:
         return _tts_with_retry(chunks[0])
 
-    # Generate WAV for each chunk with delay between calls
     wav_parts: list[bytes] = []
     for i, chunk in enumerate(chunks):
         logger.info("[Podcast] Generating audio chunk %d/%d (%d chars)", i + 1, len(chunks), len(chunk))
         wav_bytes = _tts_with_retry(chunk)
         wav_parts.append(wav_bytes)
         if i < len(chunks) - 1:
-            await asyncio.sleep(1)  # Small delay between chunks to avoid rate limits
+            await asyncio.sleep(1)
 
-    # Concatenate all WAV chunks
     combined = _concatenate_wav_chunks(wav_parts)
     logger.info("[Podcast] Combined audio: %d bytes", len(combined))
     return combined
-
-
-# ---------------------------------------------------------------------------
-# Supabase persistence
-# ---------------------------------------------------------------------------
 
 
 async def save_podcast_to_supabase(
@@ -552,14 +519,12 @@ async def save_podcast_to_supabase(
     """
     from backend.app.services.supabase_client import get_supabase
 
-    # Estimate duration: ~150 words/min for natural speech
     word_count = len(script.split())
     minutes = word_count / 150
     mins = int(minutes)
     secs = int((minutes - mins) * 60)
     duration_estimate = f"{mins} min {secs} sec"
 
-    # Base64 encode the audio
     audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
 
     row = {
@@ -584,7 +549,6 @@ async def save_podcast_to_supabase(
             return resp.data[0]
     except Exception as e:
         logger.warning("[Podcast] Insert with new columns failed: %s — retrying without key_takeaways/chapters", e)
-        # Retry without the new columns (they may not exist in the DB yet)
         try:
             fallback_row = {k: v for k, v in row.items() if k not in ("key_takeaways", "chapters")}
             sb = get_supabase()
@@ -595,7 +559,6 @@ async def save_podcast_to_supabase(
         except Exception as e2:
             logger.error("[Podcast] Fallback save also failed: %s", e2)
 
-    # Return a synthetic response if Supabase fails entirely
     return {**row, "id": "local", "created_at": datetime.now().isoformat()}
 
 
@@ -672,18 +635,15 @@ async def get_or_generate_daily_podcast(
     today = datetime.now().strftime("%Y-%m-%d")
     effective_tickers = tickers or DEFAULT_TICKERS
 
-    # 1. Check Supabase cache
     cached = await load_podcast_from_supabase(user_id, today)
     if cached:
-        logger.info("[Podcast] ⚡ Returning CACHED podcast for %s (date: %s)", user_id, today)
-        # Parse JSONB fields
+        logger.info("[Podcast] Returning cached podcast for %s (date: %s)", user_id, today)
         news_data_raw = cached.get("news_data", "[]")
         news_data = json.loads(news_data_raw) if isinstance(news_data_raw, str) else news_data_raw
         kt_raw = cached.get("key_takeaways", "[]")
         key_takeaways = json.loads(kt_raw) if isinstance(kt_raw, str) else (kt_raw or [])
         ch_raw = cached.get("chapters", "[]")
         chapters = json.loads(ch_raw) if isinstance(ch_raw, str) else (ch_raw or [])
-        # Don't return audio_base64 in metadata response (too large)
         return {
             "id": cached.get("id", ""),
             "script": cached.get("script", ""),
@@ -697,40 +657,27 @@ async def get_or_generate_daily_podcast(
             "cached": True,
         }
 
-    # 2. Fetch news from Finnhub
-    logger.info("[Podcast] 🎙️  Generating FRESH podcast for %s with tickers=%s", user_id, effective_tickers)
+    logger.info("[Podcast] Generating podcast for %s with tickers=%s", user_id, effective_tickers)
     news_articles = await fetch_finnhub_news(effective_tickers, today)
 
-    # 3. Get newsletter events (demo fallback)
     newsletter_events = DEMO_NEWSLETTER_EVENTS
-
-    # 4. Generate script
     script = await generate_podcast_script(
         news=news_articles,
         newsletter_events=newsletter_events,
         user_name=user_name,
     )
 
-    # 5. Extract chapters + key takeaways
     analysis = await extract_chapters_and_takeaways(script)
     key_takeaways = analysis.get("key_takeaways", [])
     chapters = analysis.get("chapters", [])
 
-    # Small delay to avoid rate-limiting between LLM and TTS calls
     import asyncio
     await asyncio.sleep(2)
-
-    # 6. Generate audio
     audio_bytes = await generate_podcast_audio(script, voice=voice)
-
-    # 7. Count events
     event_count = len(news_articles) + len(newsletter_events)
-
-    # 8. Cache audio in memory (fallback for when Supabase save fails)
     _audio_cache[user_id] = (today, audio_bytes)
     logger.info("[Podcast] Cached %d bytes of audio in memory for %s", len(audio_bytes), user_id)
 
-    # 9. Save to Supabase
     saved = await save_podcast_to_supabase(
         user_id=user_id,
         script=script,
@@ -742,8 +689,6 @@ async def get_or_generate_daily_podcast(
         key_takeaways=key_takeaways,
         chapters=chapters,
     )
-
-    # Estimate duration
     word_count = len(script.split())
     minutes = word_count / 150
     mins = int(minutes)

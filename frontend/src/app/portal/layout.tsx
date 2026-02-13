@@ -35,15 +35,11 @@ export default function PortalLayout({
 
   return (
     <div className="min-h-screen">
-      {/* Top navigation bar */}
       <nav className="glass sticky top-0 z-[var(--z-fixed)] border-b border-[var(--card-border)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          {/* Logo */}
           <Link href="/" className="text-lg font-bold tracking-tight transition-colors hover:opacity-80">
             W<span className="gradient-text">In</span>TheChat
           </Link>
-
-          {/* Right: Nav + Avatar */}
           <div className="flex items-center gap-4">
             <PillNav
               items={navItems}
@@ -53,14 +49,10 @@ export default function PortalLayout({
               pillTextColor="#AAAAAA"
               initialLoadAnimation={false}
             />
-
-            {/* User switcher */}
             <UserSwitcher />
           </div>
         </div>
       </nav>
-
-      {/* Page content */}
       <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>
     </div>
   );

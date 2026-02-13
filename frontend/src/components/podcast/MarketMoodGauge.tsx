@@ -38,31 +38,21 @@ export default function MarketMoodGauge() {
   if (!data) return null;
 
   const { score, rating, previous_close, one_week_ago, one_month_ago } = data;
-
-  // Gauge arc math
-  // Convention: describeArc uses 0° = left end, 180° = right end
-  // Score 0 (Extreme Fear) → left end (0°), Score 100 (Extreme Greed) → right end (180°)
   const radius = 38;
   const cx = 50;
   const cy = 50;
-
-  // Score position in describeArc degrees (0° left → 180° right)
   const scoreDeg = (score / 100) * 180;
-
-  // Needle must use the same convention as describeArc:
-  //   describeArc maps deg → (cx + r*cos(π - rad), cy - r*sin(π - rad))
   const scoreRad = (scoreDeg * Math.PI) / 180;
   const needleLen = radius - 6;
   const nx = cx + needleLen * Math.cos(Math.PI - scoreRad);
   const ny = cy - needleLen * Math.sin(Math.PI - scoreRad);
 
-  // Color based on score
   function scoreColor(s: number): string {
-    if (s < 25) return "#ef4444"; // Extreme Fear - red
-    if (s < 45) return "#f97316"; // Fear - orange
-    if (s < 55) return "#eab308"; // Neutral - yellow
-    if (s < 75) return "#84cc16"; // Greed - lime
-    return "#22c55e"; // Extreme Greed - green
+    if (s < 25) return "#ef4444";
+    if (s < 45) return "#f97316";
+    if (s < 55) return "#eab308";
+    if (s < 75) return "#84cc16";
+    return "#22c55e";
   }
 
   const color = scoreColor(score);
@@ -70,7 +60,6 @@ export default function MarketMoodGauge() {
   const weekDelta = score - one_week_ago;
   const monthDelta = score - one_month_ago;
 
-  // Helper to generate sentiment change description
   function describeDelta(d: number): { text: string; color: string; icon: string } {
     if (d > 5) return { text: "Less fearful", color: "text-emerald-400", icon: "↑" };
     if (d > 0) return { text: "Slightly up", color: "text-emerald-400", icon: "↑" };
@@ -91,9 +80,7 @@ export default function MarketMoodGauge() {
       </div>
 
       <div className="mt-2 flex items-center gap-4">
-        {/* SVG Gauge */}
         <svg viewBox="0 0 100 58" className="w-24 flex-shrink-0">
-          {/* Background arc */}
           <path
             d={describeArc(cx, cy, radius, 0, 180)}
             fill="none"
@@ -101,7 +88,6 @@ export default function MarketMoodGauge() {
             strokeWidth="6"
             strokeLinecap="round"
           />
-          {/* Colored arc from left end (Fear) up to score position */}
           <path
             d={describeArc(cx, cy, radius, 0, scoreDeg)}
             fill="none"
@@ -109,7 +95,6 @@ export default function MarketMoodGauge() {
             strokeWidth="6"
             strokeLinecap="round"
           />
-          {/* Needle */}
           <line
             x1={cx}
             y1={cy}
@@ -120,7 +105,6 @@ export default function MarketMoodGauge() {
             strokeLinecap="round"
           />
           <circle cx={cx} cy={cy} r="3" fill="var(--foreground)" />
-          {/* Score text */}
           <text
             x={cx}
             y={cy + 12}
@@ -131,8 +115,6 @@ export default function MarketMoodGauge() {
             {score}
           </text>
         </svg>
-
-        {/* Labels */}
         <div className="flex-1">
           <div className="text-sm font-bold capitalize" style={{ color }}>
             {rating}

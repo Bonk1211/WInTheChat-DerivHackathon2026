@@ -10,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 FINNHUB_BASE = "https://finnhub.io/api/v1"
 
-# Mock fallback data for company news
 MOCK_COMPANY_NEWS = {
     "NVDA": [
         {
@@ -64,7 +63,6 @@ MOCK_COMPANY_NEWS = {
     ],
 }
 
-# Mock fallback data for general market news
 MOCK_MARKET_NEWS = [
     {
         "category": "general",
@@ -138,7 +136,7 @@ async def get_finnhub_company_news(
 
             if isinstance(data, list) and len(data) > 0:
                 articles = []
-                for item in data[:10]:  # Limit to top 10
+                for item in data[:10]:
                     articles.append({
                         "category": item.get("category", ""),
                         "datetime": item.get("datetime", 0),
@@ -166,7 +164,6 @@ async def get_finnhub_company_news(
         except Exception as e:
             logger.error("[Finnhub] Company news request failed: %s", e)
 
-    # Mock fallback
     mock = MOCK_COMPANY_NEWS.get(ticker_upper, MOCK_COMPANY_NEWS.get("NVDA", []))
     logger.info("[Finnhub] Using mock company news for %s (%d articles)", ticker_upper, len(mock))
     return {
@@ -200,7 +197,7 @@ async def get_finnhub_market_news(category: str = "general") -> dict:
 
             if isinstance(data, list) and len(data) > 0:
                 articles = []
-                for item in data[:5]:  # Limit to top 5
+                for item in data[:5]:
                     articles.append({
                         "category": item.get("category", category),
                         "datetime": item.get("datetime", 0),
@@ -226,7 +223,6 @@ async def get_finnhub_market_news(category: str = "general") -> dict:
         except Exception as e:
             logger.error("[Finnhub] Market news request failed: %s", e)
 
-    # Mock fallback
     logger.info("[Finnhub] Using mock market news (%d articles)", len(MOCK_MARKET_NEWS))
     return {
         "category": category,

@@ -2,10 +2,6 @@
 
 import { useEffect, useRef, memo } from "react";
 
-// ---------------------------------------------------------------------------
-// TradingView Mini Symbol Overview widget (free, real-time, interactive)
-// ---------------------------------------------------------------------------
-
 const TradingViewWidget = memo(function TradingViewWidget({
   symbol,
 }: {
@@ -16,16 +12,10 @@ const TradingViewWidget = memo(function TradingViewWidget({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
-    // Clear any previous widget
     container.innerHTML = "";
-
-    // Widget inner div (required by TradingView)
     const widgetDiv = document.createElement("div");
     widgetDiv.className = "tradingview-widget-container__widget";
     container.appendChild(widgetDiv);
-
-    // TradingView embed script
     const script = document.createElement("script");
     script.src =
       "https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js";
@@ -57,10 +47,6 @@ const TradingViewWidget = memo(function TradingViewWidget({
     />
   );
 });
-
-// ---------------------------------------------------------------------------
-// TickerCards: renders a TradingView widget per ticker
-// ---------------------------------------------------------------------------
 
 interface Props {
   tickers: string[];

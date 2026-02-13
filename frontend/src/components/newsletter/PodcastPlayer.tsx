@@ -19,10 +19,6 @@ import MarketMoodGauge from "@/components/podcast/MarketMoodGauge";
 import KeyTakeaways from "@/components/podcast/KeyTakeaways";
 import SourcesGrid from "@/components/podcast/SourcesGrid";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface NewsArticle {
   headline: string;
   source: string;
@@ -82,48 +78,32 @@ function isMarketOpen(): boolean {
   const hours = et.getHours();
   const minutes = et.getMinutes();
   const totalMin = hours * 60 + minutes;
-  // Mon-Fri, 9:30 AM - 4:00 PM ET
   return day >= 1 && day <= 5 && totalMin >= 570 && totalMin < 960;
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export default function PodcastPlayer({ userId }: Props) {
-  // Podcast state
   const [podcast, setPodcast] = useState<PodcastData | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [voice, setVoice] = useState("Kore");
-
-  // Audio state
   const [audioLoaded, setAudioLoaded] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
-
-  // UI state
   const [hoveredChapter, setHoveredChapter] = useState<string | null>(null);
   const router = useRouter();
-
-  // Refs
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
-
-  // Market status
   const marketOpen = isMarketOpen();
 
-  // Cleanup blob URL on unmount
   useEffect(() => {
     return () => {
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
     };
   }, []);
 
-  // Load audio after podcast is generated
   const loadAudio = useCallback(async () => {
     if (!podcast || audioRef.current) return;
 
@@ -161,7 +141,6 @@ export default function PodcastPlayer({ userId }: Props) {
     if (podcast && !audioRef.current) loadAudio();
   }, [podcast, loadAudio]);
 
-  // Generate podcast
   const handleGenerate = async () => {
     setGenerating(true);
     setError(null);
@@ -186,7 +165,6 @@ export default function PodcastPlayer({ userId }: Props) {
     }
   };
 
-  // Playback controls
   const togglePlay = async () => {
     if (!audioRef.current) return;
     try {
@@ -234,7 +212,6 @@ export default function PodcastPlayer({ userId }: Props) {
   if (!podcast && !generating) {
     return (
       <div className="space-y-4">
-        {/* Market Mood (always visible) */}
         <MarketMoodGauge />
 
         <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-s)]">
@@ -284,7 +261,6 @@ export default function PodcastPlayer({ userId }: Props) {
     );
   }
 
-  // ---- Generating state ----
   if (generating) {
     return (
       <div className="space-y-4">
@@ -318,10 +294,8 @@ export default function PodcastPlayer({ userId }: Props) {
     );
   }
 
-  // ---- Podcast ready: full analyst dashboard ----
   return (
     <div className="space-y-4">
-      {/* Row 1: Market Mood + Ticker Cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
         <div className="lg:col-span-1">
           <MarketMoodGauge />
@@ -330,17 +304,12 @@ export default function PodcastPlayer({ userId }: Props) {
           <TickerCards tickers={podcast.tickers} />
         </div>
       </div>
-
-      {/* Row 2: Main player card */}
       <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-[var(--shadow-s)] overflow-hidden">
-        {/* Error banner */}
         {error && podcast && (
           <div className="border-b border-[var(--card-border)] bg-[var(--warning)]/10 px-6 py-3">
             <p className="text-xs text-[var(--warning)]">{error}</p>
           </div>
         )}
-
-        {/* Header */}
         <div className="border-b border-[var(--card-border)] px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -352,7 +321,6 @@ export default function PodcastPlayer({ userId }: Props) {
                   <h2 className="text-base font-bold text-[var(--foreground)]">
                     Daily Market Briefing
                   </h2>
-                  {/* Live / Market badge */}
                   <span
                     className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       marketOpen
@@ -387,11 +355,8 @@ export default function PodcastPlayer({ userId }: Props) {
             </div>
           </div>
         </div>
-
-        {/* Audio Player */}
         <div className="px-6 py-4">
           <div className="flex items-center gap-4">
-            {/* Play/Pause */}
             <button
               onClick={togglePlay}
               disabled={!audioLoaded}
@@ -410,25 +375,20 @@ export default function PodcastPlayer({ userId }: Props) {
               )}
             </button>
 
-            {/* Progress bar with chapter markers */}
             <div className="flex-1">
               <div
                 ref={progressRef}
                 className="group relative h-2 cursor-pointer rounded-full bg-[var(--background-tertiary)]"
                 onClick={handleProgressClick}
               >
-                {/* Progress fill */}
                 <div
                   className="absolute left-0 top-0 h-full rounded-full bg-[var(--primary)] transition-all duration-150"
                   style={{ width: `${progressPct}%` }}
                 />
-                {/* Scrubber dot */}
                 <div
                   className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-[var(--primary)] opacity-0 shadow-md transition group-hover:opacity-100"
                   style={{ left: `calc(${progressPct}% - 6px)` }}
                 />
-
-                {/* Chapter markers */}
                 {podcast.chapters.map((ch, i) => (
                   <div
                     key={i}
@@ -451,7 +411,6 @@ export default function PodcastPlayer({ userId }: Props) {
                 ))}
               </div>
 
-              {/* Time + Chapter labels row */}
               <div className="mt-1.5 flex justify-between text-[10px] text-[var(--text-muted)]">
                 <span>{formatTime(currentTime)}</span>
                 <span>
@@ -461,8 +420,6 @@ export default function PodcastPlayer({ userId }: Props) {
                 </span>
               </div>
             </div>
-
-            {/* Speed toggle */}
             <div className="flex items-center gap-1">
               <Gauge size={12} className="text-[var(--text-muted)]" />
               {SPEED_OPTIONS.map((speed) => (
@@ -480,8 +437,6 @@ export default function PodcastPlayer({ userId }: Props) {
               ))}
             </div>
           </div>
-
-          {/* Chapter quick-nav */}
           {podcast.chapters.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {podcast.chapters.map((ch, i) => {
@@ -506,11 +461,7 @@ export default function PodcastPlayer({ userId }: Props) {
           )}
         </div>
       </div>
-
-      {/* Row 3: Key Takeaways */}
       <KeyTakeaways takeaways={podcast.key_takeaways} />
-
-      {/* Row 4: Market Briefing article (always visible) */}
       {podcast.script && (
         <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
           <div className="flex items-center gap-2 border-b border-[var(--card-border)] px-6 py-3">
@@ -528,8 +479,6 @@ export default function PodcastPlayer({ userId }: Props) {
           </div>
         </div>
       )}
-
-      {/* Row 5: Mentioned Tickers */}
       {podcast.tickers && podcast.tickers.length > 0 && (
         <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4">
           <div className="mb-3 text-xs font-semibold text-[var(--text-muted)]">
@@ -537,7 +486,6 @@ export default function PodcastPlayer({ userId }: Props) {
           </div>
           <div className="flex flex-wrap gap-2">
             {podcast.tickers.map((ticker) => {
-              // Count how many news articles mention this ticker
               const count = podcast.news_data.filter(
                 (n) => n.ticker === ticker
               ).length;
@@ -560,11 +508,7 @@ export default function PodcastPlayer({ userId }: Props) {
           </div>
         </div>
       )}
-
-      {/* Row 6: Sources Grid */}
       <SourcesGrid newsData={podcast.news_data} />
-
-      {/* Row 7: Chat with AI button (navigates to Coach chatbot with context) */}
       <button
         onClick={() => {
           const context = {

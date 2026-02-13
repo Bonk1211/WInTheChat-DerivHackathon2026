@@ -11,19 +11,11 @@ from fastapi import APIRouter, Query
 router = APIRouter(tags=["finnhub"])
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# In-memory cache for Fear & Greed (1-hour TTL)
-# ---------------------------------------------------------------------------
-
 _fear_greed_cache: dict = {}
 _fear_greed_ts: float = 0.0
 _FG_TTL = 3600  # seconds
 
 FINNHUB_BASE = "https://finnhub.io/api/v1"
-
-# ---------------------------------------------------------------------------
-# Mock fallbacks
-# ---------------------------------------------------------------------------
 
 MOCK_QUOTES = {
     "NVDA": {"ticker": "NVDA", "current_price": 120.30, "change": -27.20, "change_pct": -18.45, "high": 141.80, "low": 118.50, "open": 140.00, "previous_close": 147.50, "timestamp": 1738281600},
@@ -48,10 +40,6 @@ def _mock_candles(ticker: str, count: int = 78):
         candles.append({"t": t + i * 300, "o": o, "h": h, "l": l, "c": price, "v": random.randint(1000, 50000)})
     return candles
 
-
-# ---------------------------------------------------------------------------
-# GET /api/finnhub/quotes?tickers=NVDA,AAPL,TSLA
-# ---------------------------------------------------------------------------
 
 @router.get("/finnhub/quotes")
 async def get_quotes(
@@ -94,15 +82,10 @@ async def _fetch_single_quote(client: httpx.AsyncClient, symbol: str, api_key: s
         except Exception as e:
             logger.warning("Finnhub quote failed for %s: %s", symbol, e)
 
-    # Mock fallback
     if symbol in MOCK_QUOTES:
         return MOCK_QUOTES[symbol]
     return {**MOCK_QUOTES["AAPL"], "ticker": symbol}
 
-
-# ---------------------------------------------------------------------------
-# GET /api/finnhub/candles?ticker=NVDA&resolution=5&count=78
-# ---------------------------------------------------------------------------
 
 @router.get("/finnhub/candles")
 async def get_candles(
@@ -120,11 +103,9 @@ async def get_candles(
     symbol = ticker.strip().upper()
 
     try:
-        # Map resolution to yfinance interval + period
         interval_map = {"1": "1m", "5": "5m", "15": "15m", "30": "30m", "60": "1h", "D": "1d"}
         yf_interval = interval_map.get(resolution, "5m")
 
-        # yfinance requires specific period strings for intraday
         if yf_interval in ("1m", "5m"):
             yf_period = "1d"
         elif yf_interval in ("15m", "30m"):
@@ -151,7 +132,6 @@ async def get_candles(
                 "v": int(row["Volume"]),
             })
 
-        # Limit to requested count
         if len(candles) > count:
             candles = candles[-count:]
 
@@ -162,10 +142,6 @@ async def get_candles(
         logger.warning("[Candles] yfinance failed for %s: %s — using mock", symbol, e)
         return {"ticker": symbol, "resolution": resolution, "candles": _mock_candles(symbol, count)}
 
-
-# ---------------------------------------------------------------------------
-# GET /api/market/fear-greed
-# ---------------------------------------------------------------------------
 
 _FG_LABELS = {
     (0, 25): "Extreme Fear",
@@ -204,7 +180,6 @@ async def get_fear_greed():
         "Origin": "https://www.cnn.com",
     }
 
-    # ---- Strategy 1: CNN Fear & Greed API (requires browser-like headers) ----
     try:
         async with httpx.AsyncClient(timeout=10, headers=_BROWSER_HEADERS) as client:
             resp = await client.get(
@@ -235,7 +210,6 @@ async def get_fear_greed():
     except Exception as e:
         logger.warning("[FearGreed] CNN API failed: %s — trying alternative", e)
 
-    # ---- Strategy 2: alternative-me Fear & Greed API (crypto-based, public) ----
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.get("https://api.alternative.me/fng/?limit=2")
@@ -251,7 +225,7 @@ async def get_fear_greed():
                     "score": score,
                     "rating": _fg_label(score),
                     "previous_close": prev_score,
-                    "one_week_ago": max(0, score - 5),  # not available from API
+                    "one_week_ago": max(0, score - 5),
                     "one_month_ago": max(0, score - 10),
                     "timestamp": int(now),
                 }
@@ -262,7 +236,6 @@ async def get_fear_greed():
     except Exception as e:
         logger.warning("[FearGreed] alternative.me also failed: %s — trying VIX", e)
 
-    # ---- Strategy 3: derive from VIX (CBOE Volatility Index via yfinance) ----
     try:
         import yfinance as yf
 
@@ -272,8 +245,6 @@ async def get_fear_greed():
             current_vix = float(hist["Close"].iloc[-1])
             prev_vix = float(hist["Close"].iloc[-2]) if len(hist) > 1 else current_vix
 
-            # VIX → Fear/Greed score (inverted: low VIX = greed, high VIX = fear)
-            # VIX ~12 → 85 (Extreme Greed), VIX ~20 → 50, VIX ~35 → 10 (Extreme Fear)
             score = max(0, min(100, int(100 - (current_vix - 10) * 3.5)))
             prev_score = max(0, min(100, int(100 - (prev_vix - 10) * 3.5)))
 
@@ -293,7 +264,6 @@ async def get_fear_greed():
     except Exception as e:
         logger.warning("[FearGreed] VIX fallback also failed: %s — hardcoded fallback", e)
 
-    # Final hardcoded fallback (should rarely be reached)
     result = {
         "score": 55,
         "rating": "Neutral",

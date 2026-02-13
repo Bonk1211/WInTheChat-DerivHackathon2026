@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(300_000), // 5 min — podcast generation can be slow (Finnhub + LLM + TTS)
+      signal: AbortSignal.timeout(300_000),
     });
 
     if (!res.ok) {

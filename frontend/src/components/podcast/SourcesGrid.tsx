@@ -19,7 +19,6 @@ interface Props {
 export default function SourcesGrid({ newsData }: Props) {
   if (!newsData || newsData.length === 0) return null;
 
-  // Group by source and count + collect first URL per source
   const sourceMap = new Map<string, { count: number; url: string }>();
   for (const article of newsData) {
     const src = article.source || "Unknown";
