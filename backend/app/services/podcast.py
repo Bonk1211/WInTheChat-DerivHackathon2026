@@ -11,6 +11,7 @@ import logging
 import os
 import struct
 import wave
+from collections.abc import Callable
 from datetime import datetime
 
 import httpx
@@ -217,7 +218,8 @@ about numbers when available.
 snippets. Frame these as practical tips from your experience.
 
 5. **Closing** (2-3 sentences): Wrap up with a brief outlook, remind the listener to \
-stay disciplined, and sign off.
+stay disciplined, and sign off with "This has been the WInTheChat Market Briefing" \
+or similar.
 
 **Rules:**
 - Keep the total script under 800 words (target 3-4 minutes of audio)
@@ -226,6 +228,7 @@ stay disciplined, and sign off.
 - Reference sources when mentioning specific news ("according to Reuters...")
 - Address the listener as "you" and maintain a warm, advisory tone
 - The user's name is {user_name}. Greet them by name in the opening.
+- IMPORTANT: Always complete the closing statement. Do not end mid-sentence.
 
 **Today's News Data:**
 {news_data}
@@ -233,7 +236,8 @@ stay disciplined, and sign off.
 **Newsletter Events (with coaching):**
 {newsletter_events}
 
-Generate the podcast script now. Output ONLY the script text, nothing else.
+Generate the complete podcast script now. Output ONLY the script text, nothing else. \
+Make sure to finish the closing statement completely.
 """
 
 
@@ -284,49 +288,56 @@ async def generate_podcast_script(
         model=MODEL,
         messages=[{"role": "user", "content": prompt}],
         temperature=0.7,
-        max_tokens=2000,
+        max_tokens=4000,  
     )
 
     script = response.choices[0].message.content.strip()
-    logger.info("[Podcast] Generated script: %d characters", len(script))
+    finish_reason = response.choices[0].finish_reason
+    
+    # Log warning if script was truncated
+    if finish_reason == "length":
+        logger.warning("[Podcast] Script generation hit max_tokens limit - script may be incomplete!")
+    
+    logger.info("[Podcast] Generated script: %d characters, finish_reason=%s", len(script), finish_reason)
     return script
 
 
 ANALYSIS_PROMPT = """\
-You are an assistant that analyzes podcast transcripts and produces structured metadata.
+Return JSON with key_takeaways (3 strings, max 10 words each) and chapters (4-5 objects with label and estimated_pct).
+No apostrophes in strings. Example:
+{{"key_takeaways":["NVIDIA dropped 18 percent on competition","Apple beat Q1 estimates","Avoid revenge trading after losses"],"chapters":[{{"label":"Market Overview","estimated_pct":0}},{{"label":"NVIDIA Analysis","estimated_pct":20}},{{"label":"Coaching Corner","estimated_pct":75}},{{"label":"Closing","estimated_pct":92}}]}}
 
-Given the following podcast script, produce a JSON object with two keys:
-
-1. "key_takeaways": An array of exactly 3 short bullet-point strings (max 20 words each) \
-summarizing the most important actionable insights from the podcast.
-
-2. "chapters": An array of 4-6 objects, each with:
-   - "label": A short chapter title (3-6 words)
-   - "estimated_pct": An integer (0-100) representing roughly where this chapter starts \
-     as a percentage of the total script length.
-
-Example output:
-{{
-  "key_takeaways": [
-    "NVIDIA dropped 18% on DeepSeek AI competition concerns",
-    "Apple beat Q1 estimates with record $124B revenue",
-    "Avoid revenge trading after large portfolio losses"
-  ],
-  "chapters": [
-    {{"label": "Opening & Market Overview", "estimated_pct": 0}},
-    {{"label": "NVIDIA Flash Crash", "estimated_pct": 15}},
-    {{"label": "Apple Earnings Beat", "estimated_pct": 40}},
-    {{"label": "Tesla Delivery Miss", "estimated_pct": 60}},
-    {{"label": "Coaching Corner", "estimated_pct": 78}},
-    {{"label": "Closing Remarks", "estimated_pct": 92}}
-  ]
-}}
-
-Output ONLY the raw JSON object. No markdown fences, no explanation.
-
-**Podcast Script:**
+Script:
 {script}
 """
+
+
+def _clean_json_response(raw: str) -> str:
+    """Clean common JSON formatting issues from LLM responses.
+    
+    Args:
+        raw: Raw response string that may contain markdown or formatting issues
+        
+    Returns:
+        Cleaned JSON string ready for parsing
+    """
+    # Remove markdown code fences
+    if raw.startswith("```"):
+        lines = raw.split("\n")
+        # Remove first line (```json or ```)
+        raw = "\n".join(lines[1:])
+    if raw.endswith("```"):
+        raw = raw[:-3]
+    
+    raw = raw.strip()
+    
+    # Try to extract JSON object if there's extra text
+    if "{" in raw and "}" in raw:
+        start = raw.find("{")
+        end = raw.rfind("}") + 1
+        raw = raw[start:end]
+    
+    return raw
 
 
 async def extract_chapters_and_takeaways(script: str) -> dict:
@@ -335,35 +346,47 @@ async def extract_chapters_and_takeaways(script: str) -> dict:
     Returns:
         Dict with 'key_takeaways' (list[str]) and 'chapters' (list[dict])
     """
+    import asyncio
     from backend.app.services.llm import get_llm_client, MODEL
 
     client = get_llm_client()
 
+    # Keep script short so the LLM has room for the JSON output.
+    # Use first 1500 chars - enough to capture themes without overwhelming the context
+    truncated_script = script[:1500] if len(script) > 1500 else script
+
     try:
-        response = await client.chat.completions.create(
-            model=MODEL,
-            messages=[{"role": "user", "content": ANALYSIS_PROMPT.format(script=script)}],
-            temperature=0.3,
-            max_tokens=800,
+        # Single attempt with optimized settings for speed + 10s timeout
+        response = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=MODEL,
+                messages=[{"role": "user", "content": ANALYSIS_PROMPT.format(script=truncated_script)}],
+                temperature=0.5,  # Higher temp = faster generation
+                max_tokens=400,   # Tight limit forces concise output
+                response_format={"type": "json_object"},
+            ),
+            timeout=10.0,
         )
         raw = (response.choices[0].message.content or "").strip()
-        if not raw:
-            logger.warning("[Podcast] LLM returned empty response for chapters extraction")
+        finish_reason = response.choices[0].finish_reason
+
+        if not raw or finish_reason == "length":
+            logger.warning("[Podcast] Chapter extraction incomplete (finish_reason=%s) - returning empty", finish_reason)
             return {"key_takeaways": [], "chapters": []}
 
-        if raw.startswith("```"):
-            lines = raw.split("\n")
-            raw = "\n".join(lines[1:])  # Remove first line (```json)
-        if raw.endswith("```"):
-            raw = raw[:-3]
-        raw = raw.strip()
-
-        parsed = json.loads(raw)
+        cleaned = _clean_json_response(raw)
+        parsed = json.loads(cleaned)
         takeaways = parsed.get("key_takeaways", [])[:3]
         chapters = parsed.get("chapters", [])
 
         logger.info("[Podcast] Extracted %d takeaways, %d chapters", len(takeaways), len(chapters))
         return {"key_takeaways": takeaways, "chapters": chapters}
+    except asyncio.TimeoutError:
+        logger.warning("[Podcast] Chapter extraction timed out after 10s - returning empty")
+        return {"key_takeaways": [], "chapters": []}
+    except json.JSONDecodeError as e:
+        logger.error("[Podcast] JSON parsing failed: %s. Raw: %s", e, raw[:200] if raw else "empty")
+        return {"key_takeaways": [], "chapters": []}
     except Exception as e:
         logger.error("[Podcast] Failed to extract chapters/takeaways: %s", e)
         return {"key_takeaways": [], "chapters": []}
@@ -619,6 +642,7 @@ async def get_or_generate_daily_podcast(
     tickers: list[str] | None = None,
     voice: str = "Kore",
     user_name: str = "trader",
+    on_progress: Callable[[str, int], None] | None = None,
 ) -> dict:
     """Main entry point: check Supabase cache, or generate fresh podcast.
 
@@ -627,14 +651,20 @@ async def get_or_generate_daily_podcast(
         tickers: Optional list of tickers (defaults to DEFAULT_TICKERS)
         voice: TTS voice name
         user_name: User name for personalized greeting
+        on_progress: Optional callback(step_label, percent) for progress updates
 
     Returns:
         Dict with podcast metadata: id, script, date, event_count,
         duration_estimate, tickers, news_data (without audio_base64 for size)
     """
+    def _progress(label: str, pct: int) -> None:
+        if on_progress:
+            on_progress(label, pct)
+
     today = datetime.now().strftime("%Y-%m-%d")
     effective_tickers = tickers or DEFAULT_TICKERS
 
+    _progress("Checking cache", 5)
     cached = await load_podcast_from_supabase(user_id, today)
     if cached:
         logger.info("[Podcast] Returning cached podcast for %s (date: %s)", user_id, today)
@@ -644,6 +674,7 @@ async def get_or_generate_daily_podcast(
         key_takeaways = json.loads(kt_raw) if isinstance(kt_raw, str) else (kt_raw or [])
         ch_raw = cached.get("chapters", "[]")
         chapters = json.loads(ch_raw) if isinstance(ch_raw, str) else (ch_raw or [])
+        _progress("Complete", 100)
         return {
             "id": cached.get("id", ""),
             "script": cached.get("script", ""),
@@ -657,9 +688,11 @@ async def get_or_generate_daily_podcast(
             "cached": True,
         }
 
+    _progress("Fetching market news", 10)
     logger.info("[Podcast] Generating podcast for %s with tickers=%s", user_id, effective_tickers)
     news_articles = await fetch_finnhub_news(effective_tickers, today)
 
+    _progress("Writing podcast script", 30)
     newsletter_events = DEMO_NEWSLETTER_EVENTS
     script = await generate_podcast_script(
         news=news_articles,
@@ -667,17 +700,18 @@ async def get_or_generate_daily_podcast(
         user_name=user_name,
     )
 
+    _progress("Analyzing content", 50)
     analysis = await extract_chapters_and_takeaways(script)
     key_takeaways = analysis.get("key_takeaways", [])
     chapters = analysis.get("chapters", [])
 
-    import asyncio
-    await asyncio.sleep(2)
+    _progress("Generating audio", 60)
     audio_bytes = await generate_podcast_audio(script, voice=voice)
     event_count = len(news_articles) + len(newsletter_events)
     _audio_cache[user_id] = (today, audio_bytes)
     logger.info("[Podcast] Cached %d bytes of audio in memory for %s", len(audio_bytes), user_id)
 
+    _progress("Saving podcast", 90)
     saved = await save_podcast_to_supabase(
         user_id=user_id,
         script=script,
@@ -695,6 +729,7 @@ async def get_or_generate_daily_podcast(
     secs = int((minutes - mins) * 60)
     duration_estimate = f"{mins} min {secs} sec"
 
+    _progress("Complete", 100)
     return {
         "id": saved.get("id", ""),
         "script": script,

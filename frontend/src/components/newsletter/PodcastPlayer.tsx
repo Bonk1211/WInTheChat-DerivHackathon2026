@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { generateDailyPodcast, getDailyPodcastAudio } from "@/lib/api";
+import { generateDailyPodcast, getDailyPodcastAudio, getDailyPodcastByDate, type PodcastProgress } from "@/lib/api";
 import {
   Mic,
   Play,
@@ -13,6 +13,9 @@ import {
   MessageCircle,
   ArrowRight,
   Newspaper,
+  Check,
+  Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import TickerCards from "@/components/podcast/TickerCard";
 import MarketMoodGauge from "@/components/podcast/MarketMoodGauge";
@@ -49,6 +52,8 @@ interface PodcastData {
 
 interface Props {
   userId: string;
+  selectedDate?: string | null;
+  onDateChange?: (date: string | null) => void;
 }
 
 const VOICE_OPTIONS = [
@@ -81,9 +86,10 @@ function isMarketOpen(): boolean {
   return day >= 1 && day <= 5 && totalMin >= 570 && totalMin < 960;
 }
 
-export default function PodcastPlayer({ userId }: Props) {
+export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Props) {
   const [podcast, setPodcast] = useState<PodcastData | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [voice, setVoice] = useState("Kore");
   const [audioLoaded, setAudioLoaded] = useState(false);
@@ -92,6 +98,8 @@ export default function PodcastPlayer({ userId }: Props) {
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [hoveredChapter, setHoveredChapter] = useState<string | null>(null);
+  const [progressStep, setProgressStep] = useState("");
+  const [progressPctGen, setProgressPctGen] = useState(0);
   const router = useRouter();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const blobUrlRef = useRef<string | null>(null);
@@ -100,6 +108,11 @@ export default function PodcastPlayer({ userId }: Props) {
 
   useEffect(() => {
     return () => {
+      // Stop audio and clean up when component unmounts
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
     };
   }, []);
@@ -108,7 +121,7 @@ export default function PodcastPlayer({ userId }: Props) {
     if (!podcast || audioRef.current) return;
 
     try {
-      const blob = await getDailyPodcastAudio(userId);
+      const blob = await getDailyPodcastAudio(userId, selectedDate || undefined);
       const url = URL.createObjectURL(blob);
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = url;
@@ -135,17 +148,87 @@ export default function PodcastPlayer({ userId }: Props) {
         "Audio unavailable. Read the market briefing below."
       );
     }
-  }, [podcast, userId]);
+  }, [podcast, userId, selectedDate]);
 
   useEffect(() => {
     if (podcast && !audioRef.current) loadAudio();
   }, [podcast, loadAudio]);
 
+  // Load podcast for selected date
+  useEffect(() => {
+    if (!selectedDate) return;
+
+    const loadHistoricalPodcast = async () => {
+      setLoading(true);
+      setError(null);
+      setPodcast(null);
+      setAudioLoaded(false);
+      
+      // Clean up previous audio
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+      
+      // Reset audio state
+      setPlaying(false);
+      setCurrentTime(0);
+      setDuration(0);
+
+      try {
+        const result = await getDailyPodcastByDate(userId, selectedDate);
+        setPodcast({
+          id: result.id,
+          script: result.script,
+          date: result.date,
+          event_count: result.event_count,
+          duration_estimate: result.duration_estimate,
+          tickers: result.tickers,
+          news_data: result.news_data || [],
+          key_takeaways: result.key_takeaways || [],
+          chapters: result.chapters || [],
+          cached: true,
+        });
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to load podcast");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadHistoricalPodcast();
+  }, [selectedDate, userId]);
+
   const handleGenerate = async () => {
     setGenerating(true);
     setError(null);
+    setProgressStep("Starting...");
+    setProgressPctGen(0);
+
+    // Clean up previous audio if exists
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlaying(false);
+      setCurrentTime(0);
+      setAudioLoaded(false);
+    }
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+
+    const onProgress = (p: PodcastProgress) => {
+      setProgressStep(p.step);
+      setProgressPctGen(Math.max(0, Math.min(100, p.pct)));
+    };
+
     try {
-      const result = await generateDailyPodcast(userId, undefined, voice);
+      const result = await generateDailyPodcast(userId, undefined, voice, onProgress);
       setPodcast({
         id: result.id,
         script: result.script,
@@ -162,6 +245,8 @@ export default function PodcastPlayer({ userId }: Props) {
       setError(e instanceof Error ? e.message : "Failed to generate podcast");
     } finally {
       setGenerating(false);
+      setProgressStep("");
+      setProgressPctGen(0);
     }
   };
 
@@ -208,8 +293,36 @@ export default function PodcastPlayer({ userId }: Props) {
     day: "numeric",
   });
 
+  // Check if viewing a historical podcast (not today)
+  const todayStr = new Date().toISOString().split('T')[0];
+  const isHistoricalView = selectedDate && selectedDate !== todayStr;
+
+  // ---- Loading historical podcast ----
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <MarketMoodGauge />
+        <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-s)]">
+          <div className="flex items-center gap-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary)]/15">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-[var(--foreground)]">
+                Loading Podcast...
+              </h2>
+              <p className="text-sm text-[var(--text-muted)]">
+                Fetching podcast for {selectedDate}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // ---- Not yet generated: show generate card ----
-  if (!podcast && !generating) {
+  if (!podcast && !generating && !selectedDate) {
     return (
       <div className="space-y-4">
         <MarketMoodGauge />
@@ -262,6 +375,15 @@ export default function PodcastPlayer({ userId }: Props) {
   }
 
   if (generating) {
+    const STEPS = [
+      { label: "Checking cache", pct: 5 },
+      { label: "Fetching market news", pct: 10 },
+      { label: "Writing podcast script", pct: 30 },
+      { label: "Analyzing content", pct: 50 },
+      { label: "Generating audio", pct: 60 },
+      { label: "Saving podcast", pct: 90 },
+    ];
+
     return (
       <div className="space-y-4">
         <MarketMoodGauge />
@@ -275,34 +397,98 @@ export default function PodcastPlayer({ userId }: Props) {
                 Generating Your Podcast...
               </h2>
               <p className="text-sm text-[var(--text-muted)]">
-                Fetching market news, analyzing content, writing script, and
-                generating audio. This may take 30-60 seconds.
+                {progressStep || "Starting..."} &mdash; This may take 30-60 seconds.
               </p>
             </div>
           </div>
-          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--background-tertiary)]">
+
+          {/* Progress bar */}
+          <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[var(--background-tertiary)]">
             <div
-              className="h-full rounded-full bg-[var(--primary)]"
-              style={{
-                width: "60%",
-                animation: "pulse 2s ease-in-out infinite",
-              }}
+              className="h-full rounded-full bg-[var(--primary)] transition-all duration-700 ease-out"
+              style={{ width: `${progressPctGen}%` }}
             />
+          </div>
+
+          {/* Step checklist */}
+          <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">
+            {STEPS.map((s) => {
+              const isDone = progressPctGen > s.pct;
+              const isActive = progressStep === s.label;
+              return (
+                <div key={s.label} className="flex items-center gap-2">
+                  {isDone ? (
+                    <Check size={14} className="text-emerald-400" />
+                  ) : isActive ? (
+                    <Loader2 size={14} className="animate-spin text-[var(--primary)]" />
+                  ) : (
+                    <div className="h-3.5 w-3.5 rounded-full border border-[var(--card-border)]" />
+                  )}
+                  <span
+                    className={`text-xs ${
+                      isDone
+                        ? "text-emerald-400"
+                        : isActive
+                          ? "font-medium text-[var(--foreground)]"
+                          : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
     );
   }
 
+  // No podcast for selected date
+  if (!podcast && selectedDate) {
+    return (
+      <div className="space-y-4">
+        <button
+          onClick={() => onDateChange?.(null)}
+          className="flex items-center gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm text-[var(--foreground)] transition hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5"
+        >
+          <ArrowLeft size={14} />
+          Back to Today
+        </button>
+        <MarketMoodGauge />
+        <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-[var(--shadow-s)]">
+          <div className="text-center py-8">
+            <h2 className="text-lg font-bold text-[var(--foreground)] mb-2">
+              No Podcast Found
+            </h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              {error || `No podcast exists for ${selectedDate}`}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Should never reach here without a podcast, but safety check
+  if (!podcast) {
+    return null;
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
-        <div className="lg:col-span-1">
-          <MarketMoodGauge />
-        </div>
-        <div className="lg:col-span-3">
-          <TickerCards tickers={podcast.tickers} />
-        </div>
+    <div className="space-y-4 w-full max-w-full overflow-hidden">
+      {isHistoricalView && onDateChange && (
+        <button
+          onClick={() => onDateChange(null)}
+          className="flex items-center gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-sm text-[var(--foreground)] transition hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/5"
+        >
+          <ArrowLeft size={14} />
+          Back to Today
+        </button>
+      )}
+      <div className="space-y-4 w-full">
+        <MarketMoodGauge />
+        <TickerCards tickers={podcast.tickers} />
       </div>
       <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-[var(--shadow-s)] overflow-hidden">
         {error && podcast && (
@@ -511,6 +697,12 @@ export default function PodcastPlayer({ userId }: Props) {
       <SourcesGrid newsData={podcast.news_data} />
       <button
         onClick={() => {
+          // Stop audio playback before navigating
+          if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.currentTime = 0;
+            setPlaying(false);
+          }
           const context = {
             type: "podcast_briefing",
             date: today,

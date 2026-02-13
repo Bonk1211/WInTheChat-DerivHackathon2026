@@ -360,28 +360,90 @@ export async function getFearAndGreed(): Promise<FearGreedData> {
 }
 
 // Podcast — uses explicit Next.js API routes for long timeout support
-export async function generateDailyPodcast(userId: string, tickers?: string[], voice?: string) {
+
+export interface PodcastResult {
+  id: string;
+  script: string;
+  date: string;
+  event_count: number;
+  duration_estimate: string;
+  tickers: string[];
+  news_data: { headline: string; source: string; summary: string; datetime: number; url: string; ticker: string; type: string }[];
+  key_takeaways: string[];
+  chapters: { label: string; estimated_pct: number }[];
+  cached: boolean;
+}
+
+export interface PodcastProgress {
+  step: string;
+  pct: number;
+  result?: PodcastResult;
+  error?: string;
+}
+
+/**
+ * Generate a daily podcast with real-time progress via SSE.
+ * Calls `onProgress` for each step, then returns the final result.
+ */
+export async function generateDailyPodcast(
+  userId: string,
+  tickers?: string[],
+  voice?: string,
+  onProgress?: (progress: PodcastProgress) => void,
+): Promise<PodcastResult> {
   const res = await fetch("/api/podcast/generate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Accept: onProgress ? "text/event-stream" : "application/json",
+    },
     body: JSON.stringify({ user_id: userId, tickers, voice }),
   });
+
   if (!res.ok) {
     const error = await res.text();
     throw new Error(`API error ${res.status}: ${error}`);
   }
-  return res.json() as Promise<{
-    id: string;
-    script: string;
-    date: string;
-    event_count: number;
-    duration_estimate: string;
-    tickers: string[];
-    news_data: { headline: string; source: string; summary: string; datetime: number; url: string; ticker: string; type: string }[];
-    key_takeaways: string[];
-    chapters: { label: string; estimated_pct: number }[];
-    cached: boolean;
-  }>;
+
+  // SSE streaming path
+  if (onProgress && res.headers.get("content-type")?.includes("text/event-stream")) {
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("No response body");
+
+    const decoder = new TextDecoder();
+    let finalResult: PodcastResult | null = null;
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || ""; // keep incomplete line in buffer
+
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          try {
+            const payload = JSON.parse(line.slice(6)) as PodcastProgress;
+            onProgress(payload);
+            if (payload.result) finalResult = payload.result;
+            if (payload.error) throw new Error(payload.error);
+          } catch (e) {
+            if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
+              throw e;
+            }
+          }
+        }
+      }
+    }
+
+    if (!finalResult) throw new Error("Stream ended without result");
+    return finalResult;
+  }
+
+  // Non-streaming fallback
+  return res.json() as Promise<PodcastResult>;
 }
 
 export function getDailyPodcast(userId: string, date?: string) {
@@ -400,12 +462,33 @@ export function getDailyPodcast(userId: string, date?: string) {
 export async function getDailyPodcastAudio(userId: string, date?: string): Promise<Blob> {
   const params = new URLSearchParams({ user_id: userId });
   if (date) params.set("date", date);
-  const res = await fetch(`/api/podcast/audio?${params}`);
+  const res = await fetch(`/api/podcast/daily/audio?${params}`);
   if (!res.ok) {
     const error = await res.text();
     throw new Error(`API error ${res.status}: ${error}`);
   }
   return res.blob();
+}
+
+export interface PodcastHistoryItem {
+  id: string;
+  date: string;
+  tickers: string[];
+  event_count: number;
+  duration_estimate: string;
+  created_at: string;
+}
+
+export function getPodcastHistory(userId: string, limit = 30) {
+  const params = new URLSearchParams({ user_id: userId, limit: limit.toString() });
+  return request<{ podcasts: PodcastHistoryItem[]; count: number }>(
+    `/api/podcast/history?${params}`
+  );
+}
+
+export function getDailyPodcastByDate(userId: string, date: string) {
+  const params = new URLSearchParams({ user_id: userId, date });
+  return request<PodcastResult>(`/api/podcast/daily?${params}`);
 }
 
 export function updateFavorites(
