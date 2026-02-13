@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
-import { sendChatMessage, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
+import { sendChatMessageStream, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import ChatFlowSummary, { stripSummaryFlow } from "@/components/chat/ChatFlowSummary";
@@ -19,15 +19,17 @@ const LOADING_PHASES = [
   "Preparing response...",
 ];
 
-function LoadingIndicator() {
+function LoadingIndicator({ streamPhase }: { streamPhase?: string | null }) {
   const [phase, setPhase] = useState(0);
 
   useEffect(() => {
     const interval = setInterval(() => {
       setPhase((p) => (p < LOADING_PHASES.length - 1 ? p + 1 : p));
-    }, 3000);
+    }, 1500);
     return () => clearInterval(interval);
   }, []);
+
+  const displayText = streamPhase || LOADING_PHASES[phase];
 
   return (
     <div className="flex items-center gap-2 px-4 py-3">
@@ -35,10 +37,10 @@ function LoadingIndicator() {
       <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.1s]" />
       <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.2s]" />
       <span
-        key={phase}
+        key={displayText}
         className="ml-2 text-xs text-[var(--muted)] animate-[fadeIn_0.4s_ease-in-out]"
       >
-        {LOADING_PHASES[phase]}
+        {displayText}
       </span>
     </div>
   );
@@ -69,6 +71,7 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   toolCalls?: ToolCallInfo[];
+  isStreaming?: boolean;
 }
 
 const STORAGE_KEY = "winthechat-chat-session";
@@ -161,6 +164,7 @@ function ChatPageInner() {
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [streamPhase, setStreamPhase] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
   const [ttsLoadingIndex, setTtsLoadingIndex] = useState<number | null>(null);
@@ -251,31 +255,73 @@ function ChatPageInner() {
       // Clear the context param from URL
       router.replace("/portal/user/chat", { scroll: false });
       const apiMessages = newMessages.map(({ role, content }) => ({ role, content }));
-      sendChatMessage(apiMessages)
-        .then(({ reply, tool_calls }) => {
-          setMessages((prev) => {
-            const newMessages = [
+
+      setStreamPhase(null);
+      let pendingToolCalls: ToolCallInfo[] | undefined;
+      let streamingMsgAdded = false;
+
+      sendChatMessageStream(apiMessages, getActiveUserId(), {
+        onPhase: setStreamPhase,
+        onToolCalls: (tc) => {
+          pendingToolCalls = tc;
+          setStreamPhase("Generating response...");
+        },
+        onContent: (chunk) => {
+          if (!streamingMsgAdded) {
+            streamingMsgAdded = true;
+            setLoading(false);
+            setStreamPhase(null);
+            setMessages((prev) => [
               ...prev,
-              {
-                role: "assistant" as const,
-                content: reply,
-                toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
-              },
-            ];
-            preGenerateTTS(reply, newMessages.length - 1);
-            return newMessages;
+              { role: "assistant" as const, content: chunk, isStreaming: true, toolCalls: pendingToolCalls },
+            ]);
+          } else {
+            setMessages((prev) => {
+              const updated = [...prev];
+              let idx = updated.length - 1;
+              while (idx >= 0 && !updated[idx].isStreaming) idx--;
+              if (idx >= 0) {
+                updated[idx] = { ...updated[idx], content: updated[idx].content + chunk };
+              }
+              return updated;
+            });
+          }
+        },
+        onDone: () => {
+          setMessages((prev) => {
+            const updated = [...prev];
+            let idx = updated.length - 1;
+            while (idx >= 0 && !updated[idx].isStreaming) idx--;
+            if (idx >= 0) {
+              const msg = updated[idx];
+              updated[idx] = {
+                ...msg,
+                isStreaming: false,
+                toolCalls: pendingToolCalls && pendingToolCalls.length > 0 ? pendingToolCalls : undefined,
+              };
+              if (voiceInitiatedRef.current) {
+                voiceInitiatedRef.current = false;
+                playTTS(msg.content, idx);
+              } else {
+                preGenerateTTS(msg.content, idx);
+              }
+            }
+            return updated;
           });
-        })
-        .catch((err) => {
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: "assistant",
-              content: `Error: ${err instanceof Error ? err.message : "Unknown error"}. Make sure the backend and MCP server are running.`,
-            },
-          ]);
-        })
-        .finally(() => setLoading(false));
+          setLoading(false);
+          setStreamPhase(null);
+        },
+      }).catch((err) => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `Error: ${err instanceof Error ? err.message : "Unknown error"}. Make sure the backend and MCP server are running.`,
+          },
+        ]);
+        setLoading(false);
+        setStreamPhase(null);
+      });
     } catch {
       // Invalid context param, ignore
     }
@@ -303,7 +349,7 @@ function ChatPageInner() {
     }
     scheduledSourcesRef.current = [];
     if (audioContextRef.current) {
-      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current.close().catch(() => { });
       audioContextRef.current = null;
     }
     setPlayingIndex(null);
@@ -348,7 +394,7 @@ function ChatPageInner() {
       const allChunks: Uint8Array[] = [];
       let scheduledTime = ctx.currentTime + 0.05;
       let lastSource: AudioBufferSourceNode | null = null;
-      for (;;) {
+      for (; ;) {
         const { done, value } = await reader.read();
         if (done) break;
 
@@ -386,7 +432,7 @@ function ChatPageInner() {
             setPlayingIndex(null);
             audioContextRef.current = null;
             scheduledSourcesRef.current = [];
-            ctx.close().catch(() => {});
+            ctx.close().catch(() => { });
           }
         };
       } else {
@@ -409,6 +455,11 @@ function ChatPageInner() {
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
+    setStreamPhase(null);
+
+    // We'll track tool calls and content separately during streaming
+    let pendingToolCalls: ToolCallInfo[] | undefined;
+    let streamingMsgAdded = false;
 
     try {
       const apiMessages = [...messages, userMsg].map(({ role, content }) => ({
@@ -416,24 +467,59 @@ function ChatPageInner() {
         content,
       }));
 
-      const { reply, tool_calls } = await sendChatMessage(apiMessages, getActiveUserId());
-
-      setMessages((prev) => {
-        const newMessages = [
-          ...prev,
-          {
-            role: "assistant" as const,
-            content: reply,
-            toolCalls: tool_calls.length > 0 ? tool_calls : undefined,
-          },
-        ];
-        if (voiceInitiatedRef.current) {
-          voiceInitiatedRef.current = false;
-          playTTS(reply, newMessages.length - 1);
-        } else {
-          preGenerateTTS(reply, newMessages.length - 1);
-        }
-        return newMessages;
+      await sendChatMessageStream(apiMessages, getActiveUserId(), {
+        onPhase: (phase) => {
+          setStreamPhase(phase);
+        },
+        onToolCalls: (toolCalls) => {
+          pendingToolCalls = toolCalls;
+          setStreamPhase("Generating response...");
+        },
+        onContent: (chunk) => {
+          if (!streamingMsgAdded) {
+            streamingMsgAdded = true;
+            setLoading(false);
+            setStreamPhase(null);
+            setMessages((prev) => [
+              ...prev,
+              { role: "assistant" as const, content: chunk, isStreaming: true, toolCalls: pendingToolCalls },
+            ]);
+          } else {
+            setMessages((prev) => {
+              const updated = [...prev];
+              let idx = updated.length - 1;
+              while (idx >= 0 && !updated[idx].isStreaming) idx--;
+              if (idx >= 0) {
+                updated[idx] = { ...updated[idx], content: updated[idx].content + chunk };
+              }
+              return updated;
+            });
+          }
+        },
+        onDone: () => {
+          setMessages((prev) => {
+            const updated = [...prev];
+            let idx = updated.length - 1;
+            while (idx >= 0 && !updated[idx].isStreaming) idx--;
+            if (idx >= 0) {
+              const msg = updated[idx];
+              updated[idx] = {
+                ...msg,
+                isStreaming: false,
+                toolCalls: pendingToolCalls && pendingToolCalls.length > 0 ? pendingToolCalls : undefined,
+              };
+              if (voiceInitiatedRef.current) {
+                voiceInitiatedRef.current = false;
+                playTTS(msg.content, idx);
+              } else {
+                preGenerateTTS(msg.content, idx);
+              }
+            }
+            return updated;
+          });
+          setLoading(false);
+          setStreamPhase(null);
+        },
       });
     } catch (err) {
       console.error("chat error:", err);
@@ -445,8 +531,8 @@ function ChatPageInner() {
         },
       ]);
       voiceInitiatedRef.current = false;
-    } finally {
       setLoading(false);
+      setStreamPhase(null);
     }
   }, [input, loading, messages, playTTS, preGenerateTTS]);
 
@@ -541,7 +627,7 @@ function ChatPageInner() {
               </div>
             </div>
 
-            {msg.toolCalls && msg.toolCalls.length > 0 && (
+            {!msg.isStreaming && msg.toolCalls && msg.toolCalls.length > 0 && (
               <div className="mt-2 ml-0 space-y-2">
                 <div className="text-[10px] font-semibold uppercase text-[var(--muted)]">
                   Tools used ({msg.toolCalls.length})
@@ -552,13 +638,13 @@ function ChatPageInner() {
               </div>
             )}
 
-            {msg.role === "assistant" && i > 0 && (
+            {!msg.isStreaming && msg.role === "assistant" && i > 0 && (
               <ChatFlowSummary markdown={msg.content} />
             )}
           </div>
         ))}
 
-        {loading && <LoadingIndicator />}
+        {loading && <LoadingIndicator streamPhase={streamPhase} />}
         <div ref={messagesEndRef} />
       </div>
 
@@ -567,33 +653,7 @@ function ChatPageInner() {
           {PRESET_QUESTIONS.map((preset, idx) => (
             <button
               key={idx}
-              onClick={() => {
-                setInput(preset.question);
-                setTimeout(() => {
-                  const userMsg: Message = { role: "user", content: preset.question };
-                  setMessages((prev) => [...prev, userMsg]);
-                  setInput("");
-                  setLoading(true);
-                  sendChatMessage([...messages, userMsg].map(({ role, content }) => ({ role, content })), getActiveUserId())
-                    .then(({ reply, tool_calls }) => {
-                      setMessages((prev) => {
-                        const newMessages = [
-                          ...prev,
-                          { role: "assistant" as const, content: reply, toolCalls: tool_calls.length > 0 ? tool_calls : undefined },
-                        ];
-                        preGenerateTTS(reply, newMessages.length - 1);
-                        return newMessages;
-                      });
-                    })
-                    .catch((err) => {
-                      setMessages((prev) => [
-                        ...prev,
-                        { role: "assistant", content: `Error: ${err instanceof Error ? err.message : "Unknown error"}` },
-                      ]);
-                    })
-                    .finally(() => setLoading(false));
-                }, 0);
-              }}
+              onClick={() => handleSend(preset.question)}
               className="flex flex-col items-start gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 text-left transition hover:border-[var(--primary)] hover:bg-[var(--card-hover)] group cursor-pointer"
             >
               <span className="text-lg">{preset.label}</span>
