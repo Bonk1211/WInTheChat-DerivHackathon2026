@@ -28,6 +28,7 @@ export default function PortalLayout({
     { label: "Trade", href: "/portal/user", exact: true },
     { label: "Coach", href: "/portal/user/chat" },
     { label: "Newsletter", href: "/portal/user/newsletter" },
+    { label: "Podcast", href: "/portal/user/podcast" },
     { label: "Profile", href: "/portal/user/profile" },
     { label: "Social Content", href: "/portal/manager" },
   ];

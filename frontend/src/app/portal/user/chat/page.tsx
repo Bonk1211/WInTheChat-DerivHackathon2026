@@ -148,7 +148,7 @@ function ChatPageInner() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Handle context from newsletter modal
+  // Handle context from newsletter modal or podcast briefing
   useEffect(() => {
     if (contextProcessed.current) return;
     const contextParam = searchParams.get("context");
@@ -158,31 +158,60 @@ function ChatPageInner() {
 
     try {
       const context = JSON.parse(decodeURIComponent(atob(contextParam)));
-      const { ticker, headline, summary, coaching_snippet, change_pct, timeframe, sentiment } = context;
 
-      // Format timeframe for display
-      const formatTimeframe = (tf: string) => {
-        if (!tf) return "";
-        const match = tf.match(/^(\d+)([hd])$/);
-        if (!match) return tf;
-        const [, value, unit] = match;
-        const num = parseInt(value);
-        return unit === "h" ? (num === 1 ? "1 hour" : `${num} hours`) : (num === 1 ? "1 day" : `${num} days`);
-      };
+      let contextMessage: Message;
+      let userQuestion: Message;
 
-      const timeframeText = timeframe ? `, moved in ${formatTimeframe(timeframe)}` : "";
+      if (context.type === "podcast_briefing") {
+        // ── Context from Daily Market Podcast ──
+        const { date, tickers, key_takeaways, script, source_count } = context;
+        const tickerList = (tickers || []).join(", ");
+        const takeaways = (key_takeaways || [])
+          .map((t: string, i: number) => `${i + 1}. ${t}`)
+          .join("\n");
 
-      // Build a context message from the assistant
-      const contextMessage: Message = {
-        role: "assistant",
-        content: `I see you're looking at **${ticker}** (${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}%${timeframeText}). Here's what I know about this event:\n\n**${headline}**\n\n${summary}${coaching_snippet ? `\n\n**My initial coaching note:** ${coaching_snippet}` : ""}`,
-      };
+        contextMessage = {
+          role: "assistant",
+          content:
+            `I've loaded today's **Daily Market Briefing** (${date}).\n\n` +
+            `**Tickers covered:** ${tickerList}\n` +
+            `**Sources analyzed:** ${source_count}\n\n` +
+            (takeaways
+              ? `**Key Takeaways:**\n${takeaways}\n\n`
+              : "") +
+            `**Briefing excerpt:**\n> ${(script || "").slice(0, 800)}${(script || "").length > 800 ? "..." : ""}\n\n` +
+            `Ask me anything about today's market briefing — I have the full context.`,
+        };
 
-      // Auto-send a user question
-      const userQuestion: Message = {
-        role: "user",
-        content: `Based on this ${ticker} event (${sentiment} sentiment, ${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}% move${timeframeText}), what should I do given my trading patterns?`,
-      };
+        userQuestion = {
+          role: "user",
+          content: `Based on today's market briefing covering ${tickerList}, what are the most important things I should pay attention to for my trading today? Are there any risks or opportunities I should act on?`,
+        };
+      } else {
+        // ── Context from Newsletter event modal ──
+        const { ticker, headline, summary, coaching_snippet, change_pct, timeframe, sentiment } = context;
+
+        const formatTimeframe = (tf: string) => {
+          if (!tf) return "";
+          const match = tf.match(/^(\d+)([hd])$/);
+          if (!match) return tf;
+          const [, value, unit] = match;
+          const num = parseInt(value);
+          return unit === "h" ? (num === 1 ? "1 hour" : `${num} hours`) : (num === 1 ? "1 day" : `${num} days`);
+        };
+
+        const timeframeText = timeframe ? `, moved in ${formatTimeframe(timeframe)}` : "";
+
+        contextMessage = {
+          role: "assistant",
+          content: `I see you're looking at **${ticker}** (${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}%${timeframeText}). Here's what I know about this event:\n\n**${headline}**\n\n${summary}${coaching_snippet ? `\n\n**My initial coaching note:** ${coaching_snippet}` : ""}`,
+        };
+
+        userQuestion = {
+          role: "user",
+          content: `Based on this ${ticker} event (${sentiment} sentiment, ${change_pct > 0 ? "+" : ""}${change_pct?.toFixed?.(2) ?? change_pct}% move${timeframeText}), what should I do given my trading patterns?`,
+        };
+      }
 
       // Clear previous session and inject context
       const newMessages = [DEFAULT_MESSAGE, contextMessage, userQuestion];

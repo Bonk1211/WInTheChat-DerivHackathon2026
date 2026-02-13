@@ -237,6 +237,110 @@ export async function textToSpeechStream(
   return res;
 }
 
+// Finnhub quotes + candles
+export interface StockQuote {
+  ticker: string;
+  current_price: number;
+  change: number;
+  change_pct: number;
+  high: number;
+  low: number;
+  open: number;
+  previous_close: number;
+  timestamp: number;
+}
+
+export async function getStockQuotes(tickers: string[]): Promise<{ quotes: StockQuote[] }> {
+  const res = await fetch(`/api/finnhub/quotes?tickers=${tickers.join(",")}`);
+  if (!res.ok) throw new Error(`Quotes fetch failed: ${res.status}`);
+  return res.json();
+}
+
+export interface Candle {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
+export async function getStockCandles(
+  ticker: string,
+  resolution: string = "5",
+  count: number = 78,
+): Promise<{ ticker: string; resolution: string; candles: Candle[] }> {
+  const params = new URLSearchParams({ ticker, resolution, count: String(count) });
+  const res = await fetch(`/api/finnhub/candles?${params}`);
+  if (!res.ok) throw new Error(`Candles fetch failed: ${res.status}`);
+  return res.json();
+}
+
+// Market Fear & Greed
+export interface FearGreedData {
+  score: number;
+  rating: string;
+  previous_close: number;
+  one_week_ago: number;
+  one_month_ago: number;
+  timestamp: number;
+}
+
+export async function getFearAndGreed(): Promise<FearGreedData> {
+  const res = await fetch("/api/market/fear-greed");
+  if (!res.ok) throw new Error(`Fear & Greed fetch failed: ${res.status}`);
+  return res.json();
+}
+
+// Podcast — uses explicit Next.js API routes for long timeout support
+export async function generateDailyPodcast(userId: string, tickers?: string[], voice?: string) {
+  const res = await fetch("/api/podcast/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId, tickers, voice }),
+  });
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res.json() as Promise<{
+    id: string;
+    script: string;
+    date: string;
+    event_count: number;
+    duration_estimate: string;
+    tickers: string[];
+    news_data: { headline: string; source: string; summary: string; datetime: number; url: string; ticker: string; type: string }[];
+    key_takeaways: string[];
+    chapters: { label: string; estimated_pct: number }[];
+    cached: boolean;
+  }>;
+}
+
+export function getDailyPodcast(userId: string, date?: string) {
+  const params = new URLSearchParams({ user_id: userId });
+  if (date) params.set("date", date);
+  return request<{
+    id: string;
+    script: string;
+    date: string;
+    event_count: number;
+    duration_estimate: string;
+    tickers: string[];
+  }>(`/api/podcast/daily?${params}`);
+}
+
+export async function getDailyPodcastAudio(userId: string, date?: string): Promise<Blob> {
+  const params = new URLSearchParams({ user_id: userId });
+  if (date) params.set("date", date);
+  const res = await fetch(`/api/podcast/audio?${params}`);
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res.blob();
+}
+
 export function updateFavorites(
   userId: string,
   action: "add" | "remove" | "set",
