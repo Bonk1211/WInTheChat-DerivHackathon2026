@@ -128,6 +128,14 @@ Memory tools do NOT require a user_id parameter — it is injected automatically
       1. [[1]](url) Article Title - Source
 - **Verdict**: Always end with a clearly labeled "### Summary" or "### Recommendation" section.
 - **Aesthetics**: Use bold text for emphasis but keep the tone professional and analytical.
+- **Visual Summary**: At the VERY END of your response (after Sources), append a hidden HTML comment with a JSON summary of your analysis. This will be parsed by the frontend to show a visual flow diagram. Format:
+  `<!--SUMMARY_FLOW:{{"nodes":["Short label 1","Short label 2","Short label 3"]}}-->`
+  Rules for the summary flow:
+  - Include 3-6 nodes that summarize the KEY FINDINGS of your response as a logical flow
+  - Each node label should be max 6-8 words — short, punchy summaries (e.g. "BTC down 4.6% this week", "ETF outflows hit $410M", "No clear bottom yet")
+  - The first node should be the topic/asset (e.g. "BTC-USD Analysis"), the last node should be the verdict/recommendation
+  - Nodes flow top-to-bottom, so order them logically: topic → data points → conclusion
+  - Always include this comment, even for simple questions
 
 Be supportive but direct. Use concrete examples and numbers when available. Keep responses concise (2-4 paragraphs max for coaching questions).
 """
