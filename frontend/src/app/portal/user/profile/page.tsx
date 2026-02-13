@@ -88,6 +88,64 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      {/* Suitability Tier */}
+      {(() => {
+        const tier = user.suitability_tier;
+        const tierConfig: Record<string, { color: string; bg: string; border: string; icon: string; description: string }> = {
+          Conservative: {
+            color: "text-blue-400",
+            bg: "bg-blue-500/10",
+            border: "border-blue-500/30",
+            icon: "🛡️",
+            description: "You prefer stability over high returns. Your insights focus on lower-risk instruments with steady growth potential."
+          },
+          Balanced: {
+            color: "text-amber-400",
+            bg: "bg-amber-500/10",
+            border: "border-amber-500/30",
+            icon: "⚖️",
+            description: "You seek a mix of growth and security. Your insights balance risk and reward across diversified asset classes."
+          },
+          Aggressive: {
+            color: "text-red-400",
+            bg: "bg-red-500/10",
+            border: "border-red-500/30",
+            icon: "🚀",
+            description: "You're comfortable with high risk for potentially higher returns. Your insights include growth-oriented and speculative opportunities."
+          },
+        };
+
+        if (tier && tierConfig[tier]) {
+          const cfg = tierConfig[tier];
+          return (
+            <div className={`rounded-lg border ${cfg.border} ${cfg.bg} p-6`}>
+              <div className="flex items-center gap-4">
+                <div className="text-4xl">{cfg.icon}</div>
+                <div className="flex-1">
+                  <p className="text-sm text-[var(--text-muted)]">Trading Suitability</p>
+                  <p className={`text-xl font-bold ${cfg.color}`}>{tier}</p>
+                  <p className="text-sm text-[var(--text-secondary)] mt-1">{cfg.description}</p>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-[var(--text-muted)]">Trading Suitability</p>
+                <p className="text-lg font-medium text-[var(--text-secondary)]">Not assessed yet</p>
+              </div>
+              <a href="/onboarding" className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:opacity-90">
+                Complete Onboarding
+              </a>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Add New Asset */}
       <div className="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-6">
         <h3 className="mb-4 text-lg font-semibold">Add Favorite Asset</h3>
@@ -128,8 +186,8 @@ export default function ProfilePage() {
                 meta.source === "chat_mention"
                   ? "Chat"
                   : meta.source === "trade"
-                  ? "Trade"
-                  : "Manual";
+                    ? "Trade"
+                    : "Manual";
 
               return (
                 <div

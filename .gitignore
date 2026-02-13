@@ -49,3 +49,4 @@ uv.lock
 .venv/
 .venv311/
 .mcp.json
+slay/
