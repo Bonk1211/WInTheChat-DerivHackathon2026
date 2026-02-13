@@ -8,6 +8,41 @@ import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
 import { sendChatMessage, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
+import ChatFlowSummary, { stripSummaryFlow } from "@/components/chat/ChatFlowSummary";
+
+/* ── Phased loading indicator ──────────────────────────────────────── */
+
+const LOADING_PHASES = [
+  "Thinking...",
+  "Fetching latest data...",
+  "Analyzing results...",
+  "Preparing response...",
+];
+
+function LoadingIndicator() {
+  const [phase, setPhase] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPhase((p) => (p < LOADING_PHASES.length - 1 ? p + 1 : p));
+    }, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="flex items-center gap-2 px-4 py-3">
+      <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)]" />
+      <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.1s]" />
+      <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.2s]" />
+      <span
+        key={phase}
+        className="ml-2 text-xs text-[var(--muted)] animate-[fadeIn_0.4s_ease-in-out]"
+      >
+        {LOADING_PHASES[phase]}
+      </span>
+    </div>
+  );
+}
 
 const PRESET_QUESTIONS = [
   {
@@ -497,7 +532,7 @@ function ChatPageInner() {
                         )
                       }}
                     >
-                      {msg.content}
+                      {stripSummaryFlow(msg.content)}
                     </ReactMarkdown>
                   </div>
                 ) : (
@@ -516,17 +551,14 @@ function ChatPageInner() {
                 ))}
               </div>
             )}
+
+            {msg.role === "assistant" && i > 0 && (
+              <ChatFlowSummary markdown={msg.content} />
+            )}
           </div>
         ))}
 
-        {loading && (
-          <div className="flex items-center gap-2 px-4 py-3">
-            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)]" />
-            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.1s]" />
-            <div className="h-2 w-2 animate-bounce rounded-full bg-[var(--primary)] [animation-delay:0.2s]" />
-            <span className="ml-2 text-xs text-[var(--muted)]">Thinking & calling tools...</span>
-          </div>
-        )}
+        {loading && <LoadingIndicator />}
         <div ref={messagesEndRef} />
       </div>
 
@@ -590,11 +622,10 @@ function ChatPageInner() {
           <button
             onClick={handleMicClick}
             disabled={loading}
-            className={`rounded-lg px-3 py-2.5 transition-all ${
-              isRecording
-                ? "bg-[var(--primary)] text-white animate-pulse shadow-[var(--shadow-primary)]"
-                : "border border-[var(--card-border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
-            } disabled:opacity-50`}
+            className={`rounded-lg px-3 py-2.5 transition-all ${isRecording
+              ? "bg-[var(--primary)] text-white animate-pulse shadow-[var(--shadow-primary)]"
+              : "border border-[var(--card-border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
+              } disabled:opacity-50`}
             title={isRecording ? "Stop recording" : "Start recording"}
           >
             {isRecording ? <Square size={18} /> : <Mic size={18} />}
