@@ -1,9 +1,27 @@
 """User endpoints - newsletter and profile."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from backend.app.services.supabase_client import get_supabase
 
 router = APIRouter(tags=["users"])
+
+
+class OnboardingProfile(BaseModel):
+    risk_tolerance: str
+    investment_objective: str
+    investment_horizon: str
+    max_acceptable_loss_pct: float
+    investment_experience_years: str
+    products_traded: list[str]
+    trading_frequency_per_month: str
+    annual_income_range: str | None = None
+    liquid_net_worth_usd: str | None = None
+    total_net_worth_usd: str | None = None
+    employment_status: str | None = None
+    country_residence: str | None = None
+    state_residence: str | None = None
+    source_of_funds: str | None = None
 
 
 class UpdateFavoritesRequest(BaseModel):
@@ -137,6 +155,15 @@ async def get_user_profile(user_id: str):
         except Exception:
             metrics = {}
 
+        # Fetch suitability tier from user_profiles
+        suitability_tier = None
+        try:
+            profile_resp = sb.table("user_profiles").select("suitability_tier").eq("user_id", actual_user_id).single().execute()
+            if profile_resp.data:
+                suitability_tier = profile_resp.data.get("suitability_tier")
+        except Exception:
+            pass
+
         return {
             "user": {
                 "id": user["id"],
@@ -146,6 +173,7 @@ async def get_user_profile(user_id: str):
                 "created_at": user["created_at"],
                 "favorite_assets": user.get("favorite_assets", []) or [],
                 "asset_metadata": user.get("asset_metadata", {}) or {},
+                "suitability_tier": suitability_tier,
             },
             "holdings": active_holdings,
             "behavioral_metrics": metrics,
@@ -187,3 +215,53 @@ async def update_favorites(user_id: str, body: UpdateFavoritesRequest):
         return result
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+@router.post("/users/{user_id}/onboarding")
+async def save_onboarding_profile(user_id: str, profile: OnboardingProfile):
+    """Save user onboarding profile data."""
+    sb = get_supabase()
+    
+    # Resolve user_id if it's a string alias
+    actual_user_id = user_id
+    if user_id == "demo-user":
+        user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+        if user_resp.data:
+            actual_user_id = user_resp.data["id"]
+
+    data = profile.model_dump()
+    data["user_id"] = actual_user_id
+    # Normalize values to lowercase to match DB CHECK constraints
+    if data.get("risk_tolerance"):
+        data["risk_tolerance"] = data["risk_tolerance"].lower()
+    if data.get("investment_objective"):
+        data["investment_objective"] = data["investment_objective"].lower()
+
+    try:
+        # Upsert profile
+        sb.table("user_profiles").upsert(data, on_conflict="user_id").execute()
+
+        # Run ML model to predict suitability tier
+        from backend.app.services.suitability_predictor import predict_suitability
+        prediction = predict_suitability(data)
+        tier = prediction["suitability_tier"]
+        confidence = prediction["confidence"]
+
+        # Store the predicted tier back in user_profiles
+        try:
+            sb.table("user_profiles").update(
+                {"suitability_tier": tier}
+            ).eq("user_id", actual_user_id).execute()
+        except Exception:
+            pass  # Non-critical — don't fail the request if tier storage fails
+
+        return {
+            "success": True,
+            "message": "Profile saved successfully",
+            "suitability_tier": tier,
+            "confidence": confidence,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
