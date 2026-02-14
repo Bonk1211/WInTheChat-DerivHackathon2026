@@ -14,11 +14,11 @@ const ScalperChart = dynamic(
 
 /* ---------- types ---------- */
 interface Candle { t: number; o: number; h: number; l: number; c: number; v: number }
-interface Overlay { t: number; ema_9: number|null; ema_13: number|null; ema_21: number|null; ema_50: number|null; bb_upper: number|null; bb_mid: number|null; bb_lower: number|null; vwap: number|null }
-interface Marker { time: number; position: "aboveBar"|"belowBar"|"inBar"; color: string; shape: "arrowUp"|"arrowDown"|"circle"|"square"; text: string }
-interface PriceLine { price: number; color: string; label: string; style: "solid"|"dashed"|"dotted" }
+interface Overlay { t: number; ema_9: number | null; ema_13: number | null; ema_21: number | null; ema_50: number | null; bb_upper: number | null; bb_mid: number | null; bb_lower: number | null; vwap: number | null }
+interface Marker { time: number; position: "aboveBar" | "belowBar" | "inBar"; color: string; shape: "arrowUp" | "arrowDown" | "circle" | "square"; text: string }
+interface PriceLine { price: number; color: string; label: string; style: "solid" | "dashed" | "dotted" }
 interface Pattern { type: string; desc: string }
-interface Signal { action: "LONG"|"SHORT"|"WAIT"; confidence: string; entry: number|null; target: number|null; stop_loss: number|null; risk_reward: number|null; time_horizon_minutes: number|null; reasons: string[]; bull_score?: number; bear_score?: number }
+interface Signal { action: "LONG" | "SHORT" | "WAIT"; confidence: string; entry: number | null; target: number | null; stop_loss: number | null; risk_reward: number | null; time_horizon_minutes: number | null; reasons: string[]; bull_score?: number; bear_score?: number }
 
 interface LiveQuote { price: number; change: number; change_pct: number; high: number; low: number; open: number; volume: number; timestamp: number }
 
@@ -100,7 +100,7 @@ export default function ScalperTestPage() {
         if (quote.price > 0) {
           setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
         }
-      } catch {}
+      } catch { }
     };
     es.onerror = () => {
       // SSE failed — fall back to polling
@@ -125,7 +125,7 @@ export default function ScalperTestPage() {
         if (quote.price > 0) {
           setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
         }
-      } catch {}
+      } catch { }
     }, 3000);
     refreshTimerRef.current = id;
     setStreaming(true);
@@ -173,6 +173,29 @@ export default function ScalperTestPage() {
     setVisibleIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  /* ---------- simulation controls ---------- */
+  const [simOffset, setSimOffset] = useState(0);
+  const [simLoading, setSimLoading] = useState(false);
+
+  const simAction = async (direction: "up" | "down" | "reset") => {
+    setSimLoading(true);
+    try {
+      const endpoint = direction === "reset" ? "reset" : `price-${direction}`;
+      const res = await fetch(
+        `${API_BASE}/api/simulation/${endpoint}?ticker=${ticker.toUpperCase()}`,
+        { method: "POST" }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        setSimOffset(json.total_offset ?? 0);
+      }
+    } catch (e) {
+      console.error("Simulation error:", e);
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
   /* ---------- render ---------- */
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-[var(--font-primary)]">
@@ -189,6 +212,40 @@ export default function ScalperTestPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {/* Simulation controls */}
+            <div className="flex items-center gap-1.5 bg-[var(--background)] rounded-lg px-2.5 py-1.5 border border-[var(--card-border)]">
+              <span className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider mr-1">Sim</span>
+              <button
+                onClick={() => simAction("up")}
+                disabled={simLoading}
+                className="px-2.5 py-1 rounded-md text-xs font-bold bg-green-600/20 border border-green-500/40 text-green-400 hover:bg-green-600/40 transition-colors disabled:opacity-50"
+                title="Simulate price increase (+10%)"
+              >
+                ▲ Up
+              </button>
+              <button
+                onClick={() => simAction("down")}
+                disabled={simLoading}
+                className="px-2.5 py-1 rounded-md text-xs font-bold bg-red-600/20 border border-red-500/40 text-red-400 hover:bg-red-600/40 transition-colors disabled:opacity-50"
+                title="Simulate price decrease (-10%)"
+              >
+                ▼ Down
+              </button>
+              <button
+                onClick={() => simAction("reset")}
+                disabled={simLoading}
+                className="px-2 py-1 rounded-md text-xs bg-[var(--background-tertiary)] text-[var(--text-muted)] hover:text-white transition-colors disabled:opacity-50"
+                title="Reset simulation to real price"
+              >
+                ↺
+              </button>
+              {simOffset !== 0 && (
+                <span className={`text-xs font-bold ml-1 ${simOffset > 0 ? "text-green-400" : "text-red-400"}`}>
+                  {simOffset > 0 ? "+" : ""}{simOffset.toFixed(2)}
+                </span>
+              )}
+            </div>
+
             {/* Live price ticker */}
             {livePrice && livePrice.price > 0 && (
               <div className="flex items-center gap-2 bg-[var(--background)] rounded-lg px-3 py-1.5 border border-[var(--card-border)]">
@@ -210,11 +267,10 @@ export default function ScalperTestPage() {
             )}
             <button
               onClick={toggleStream}
-              className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
-                streaming
-                  ? "bg-green-600/20 border-green-500 text-green-400"
-                  : "bg-[var(--card)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-tertiary)]"
-              }`}
+              className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${streaming
+                ? "bg-green-600/20 border-green-500 text-green-400"
+                : "bg-[var(--card)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--text-tertiary)]"
+                }`}
             >
               {streaming ? "● Live (3s)" : "○ Start Live"}
             </button>
@@ -245,11 +301,10 @@ export default function ScalperTestPage() {
               <button
                 key={t}
                 onClick={() => { setTicker(t); }}
-                className={`text-xs px-2.5 py-1.5 rounded-md transition-colors ${
-                  ticker === t
-                    ? "bg-[var(--primary)] text-white"
-                    : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white hover:bg-[var(--background-tertiary)]"
-                }`}
+                className={`text-xs px-2.5 py-1.5 rounded-md transition-colors ${ticker === t
+                  ? "bg-[var(--primary)] text-white"
+                  : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white hover:bg-[var(--background-tertiary)]"
+                  }`}
               >
                 {t}
               </button>
@@ -268,11 +323,10 @@ export default function ScalperTestPage() {
               <button
                 key={r.value}
                 onClick={() => setResolution(r.value)}
-                className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
-                  resolution === r.value
-                    ? "bg-[var(--primary)] text-white"
-                    : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white"
-                }`}
+                className={`text-xs px-3 py-1.5 rounded-md transition-colors ${resolution === r.value
+                  ? "bg-[var(--primary)] text-white"
+                  : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white"
+                  }`}
               >
                 {r.label}
               </button>
@@ -308,11 +362,10 @@ export default function ScalperTestPage() {
             <button
               key={key}
               onClick={() => toggleIndicator(key)}
-              className={`text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1.5 ${
-                visibleIndicators[key]
-                  ? "border-white/20 bg-white/5"
-                  : "border-transparent bg-[var(--background-secondary)] opacity-40"
-              }`}
+              className={`text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1.5 ${visibleIndicators[key]
+                ? "border-white/20 bg-white/5"
+                : "border-transparent bg-[var(--background-secondary)] opacity-40"
+                }`}
             >
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
@@ -365,11 +418,10 @@ export default function ScalperTestPage() {
                         {data.resolution === "1" ? "1-Minute" : data.resolution === "5" ? "5-Minute" : "15-Minute"} Chart
                       </span>
                       {data.candles.length > 0 && (
-                        <span className={`text-sm font-bold ${
-                          (livePrice?.change ?? (data.candles[data.candles.length - 1].c - data.candles[data.candles.length - 1].o)) >= 0
-                            ? "text-green-400"
-                            : "text-red-400"
-                        }`}>
+                        <span className={`text-sm font-bold ${(livePrice?.change ?? (data.candles[data.candles.length - 1].c - data.candles[data.candles.length - 1].o)) >= 0
+                          ? "text-green-400"
+                          : "text-red-400"
+                          }`}>
                           ${(livePrice?.price ?? data.candles[data.candles.length - 1].c).toFixed(2)}
                         </span>
                       )}
@@ -493,15 +545,14 @@ export default function ScalperTestPage() {
                 <div className="text-[var(--text-tertiary)] mb-2">{s.when}</div>
                 <div className="flex items-center justify-between">
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      s.signal === "LONG"
-                        ? "bg-green-600/30 text-green-400"
-                        : s.signal === "SHORT"
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${s.signal === "LONG"
+                      ? "bg-green-600/30 text-green-400"
+                      : s.signal === "SHORT"
                         ? "bg-red-600/30 text-red-400"
                         : s.signal === "WAIT"
-                        ? "bg-yellow-600/30 text-yellow-400"
-                        : "bg-blue-600/30 text-blue-400"
-                    }`}
+                          ? "bg-yellow-600/30 text-yellow-400"
+                          : "bg-blue-600/30 text-blue-400"
+                      }`}
                   >
                     {s.signal}
                   </span>
