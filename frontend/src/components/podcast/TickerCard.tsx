@@ -60,10 +60,15 @@ export default function TickerCards({ tickers }: Props) {
       {tickers.map((ticker) => (
         <div
           key={ticker}
-          className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden min-w-0"
+          className="relative rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden min-w-0"
           style={{ minHeight: "178px" }}
         >
           <TradingViewWidget symbol={ticker} />
+          {/* Overlay to hide TradingView logo */}
+          <div
+            className="absolute top-0 right-0 z-10 bg-[var(--card)]"
+            style={{ width: "40px", height: "32px", borderRadius: "0 12px 0 0" }}
+          />
         </div>
       ))}
     </div>

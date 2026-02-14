@@ -41,32 +41,39 @@ async def generate_podcast(body: PodcastGenerateRequest):
     """Generate (or return cached) daily podcast for a user.
 
     Checks Supabase for an existing podcast for today. If not found,
-    fetches Finnhub news, generates a podcast script via Gemini LLM,
-    converts to audio via Gemini TTS, and saves to Supabase.
+    fetches Finnhub news for the user's favourite assets, generates a
+    podcast script via Gemini LLM, converts to audio via Gemini TTS,
+    and saves to Supabase.
     """
     from backend.app.services.podcast import get_or_generate_daily_podcast
 
     user_name = "trader"
+    user_favorites: list[str] = []
     try:
         from backend.app.services.supabase_client import get_supabase
         sb = get_supabase()
         actual_user_id = body.user_id
         if body.user_id == "demo-user":
-            user_resp = sb.table("users").select("id, name").eq("email", "demo@winthechat.ai").single().execute()
+            user_resp = sb.table("users").select("id, name, favorite_assets").eq("email", "demo@winthechat.ai").single().execute()
             if user_resp.data:
                 actual_user_id = user_resp.data["id"]
                 user_name = user_resp.data.get("name", "trader")
+                user_favorites = user_resp.data.get("favorite_assets") or []
         else:
-            user_resp = sb.table("users").select("name").eq("id", body.user_id).single().execute()
+            user_resp = sb.table("users").select("name, favorite_assets").eq("id", body.user_id).single().execute()
             if user_resp.data:
                 user_name = user_resp.data.get("name", "trader")
+                user_favorites = user_resp.data.get("favorite_assets") or []
     except Exception:
         actual_user_id = body.user_id
+
+    # Use explicit tickers from request, else user favourites, else service default
+    effective_tickers = body.tickers or user_favorites or None
 
     try:
         result = await get_or_generate_daily_podcast(
             user_id=actual_user_id,
-            tickers=body.tickers,
+            tickers=effective_tickers,
             voice=body.voice,
             user_name=user_name,
         )
@@ -92,28 +99,34 @@ async def generate_podcast_stream(body: PodcastGenerateRequest):
         progress_queue.put_nowait({"step": step, "pct": pct})
 
     user_name = "trader"
+    user_favorites: list[str] = []
     try:
         from backend.app.services.supabase_client import get_supabase
         sb = get_supabase()
         actual_user_id = body.user_id
         if body.user_id == "demo-user":
-            user_resp = sb.table("users").select("id, name").eq("email", "demo@winthechat.ai").single().execute()
+            user_resp = sb.table("users").select("id, name, favorite_assets").eq("email", "demo@winthechat.ai").single().execute()
             if user_resp.data:
                 actual_user_id = user_resp.data["id"]
                 user_name = user_resp.data.get("name", "trader")
+                user_favorites = user_resp.data.get("favorite_assets") or []
         else:
-            user_resp = sb.table("users").select("name").eq("id", body.user_id).single().execute()
+            user_resp = sb.table("users").select("name, favorite_assets").eq("id", body.user_id).single().execute()
             if user_resp.data:
                 user_name = user_resp.data.get("name", "trader")
+                user_favorites = user_resp.data.get("favorite_assets") or []
     except Exception:
         actual_user_id = body.user_id
+
+    # Use explicit tickers from request, else user favourites, else service default
+    effective_tickers = body.tickers or user_favorites or None
 
     async def event_generator():
         # Start the generation task in the background
         gen_task = asyncio.create_task(
             get_or_generate_daily_podcast(
                 user_id=actual_user_id,
-                tickers=body.tickers,
+                tickers=effective_tickers,
                 voice=body.voice,
                 user_name=user_name,
                 on_progress=on_progress,

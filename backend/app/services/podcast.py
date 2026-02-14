@@ -109,6 +109,81 @@ MOCK_MARKET_NEWS = [
 ]
 
 
+def build_newsletter_events_from_news(news_articles: list[dict]) -> list[dict]:
+    """Build newsletter-style events from fetched news articles.
+
+    Groups articles by ticker and creates one event per ticker with
+    the top headline. This replaces the hardcoded DEMO_NEWSLETTER_EVENTS
+    so that each user gets content tailored to their favourite assets.
+
+    Args:
+        news_articles: List of news articles from Finnhub (or mock data)
+
+    Returns:
+        List of newsletter event dicts compatible with the podcast script prompt
+    """
+    # Group company-specific articles by ticker (skip generic market news)
+    ticker_articles: dict[str, list[dict]] = {}
+    for article in news_articles:
+        ticker = article.get("ticker", "MARKET")
+        if ticker == "MARKET" or article.get("type") == "general":
+            continue
+        if ticker not in ticker_articles:
+            ticker_articles[ticker] = []
+        ticker_articles[ticker].append(article)
+
+    events: list[dict] = []
+    for ticker, articles in ticker_articles.items():
+        if not articles:
+            continue
+        # Use the first (most recent/relevant) article as the primary event
+        top = articles[0]
+        headline = top.get("headline", f"{ticker} Market Update")
+        summary = top.get("summary", "")
+
+        # Simple sentiment heuristic from headline keywords
+        headline_lower = headline.lower()
+        negative_keywords = ["drop", "fall", "crash", "miss", "decline", "loss",
+                             "cut", "downgrade", "warn", "slump", "plunge", "sell"]
+        positive_keywords = ["beat", "rise", "surge", "gain", "record", "high",
+                             "upgrade", "boost", "rally", "growth", "strong"]
+
+        neg_score = sum(1 for w in negative_keywords if w in headline_lower)
+        pos_score = sum(1 for w in positive_keywords if w in headline_lower)
+
+        if neg_score > pos_score:
+            sentiment = "negative"
+            change_pct = -round(2.0 + neg_score * 1.5, 2)
+        elif pos_score > neg_score:
+            sentiment = "positive"
+            change_pct = round(1.0 + pos_score * 1.2, 2)
+        else:
+            sentiment = "neutral"
+            change_pct = 0.0
+
+        # Build a generic coaching snippet based on sentiment
+        if sentiment == "negative":
+            coaching = (f"Stay disciplined with {ticker}. Avoid impulsive reactions to negative news. "
+                        "Review your trading plan before making any moves.")
+        elif sentiment == "positive":
+            coaching = (f"Good news for {ticker}, but don't let excitement override your strategy. "
+                        "Set clear entry and exit targets before trading.")
+        else:
+            coaching = (f"{ticker} is showing mixed signals. Consider waiting for clearer "
+                        "direction before committing to a position.")
+
+        events.append({
+            "ticker": ticker,
+            "headline": headline,
+            "summary": summary or f"Latest market developments for {ticker}.",
+            "change_pct": change_pct,
+            "sentiment": sentiment,
+            "coaching_snippet": coaching,
+        })
+
+    return events
+
+
 async def fetch_finnhub_news(tickers: list[str], date: str | None = None) -> list[dict]:
     """Fetch company news from Finnhub for given tickers + general market news.
 
@@ -693,7 +768,7 @@ async def get_or_generate_daily_podcast(
     news_articles = await fetch_finnhub_news(effective_tickers, today)
 
     _progress("Writing podcast script", 30)
-    newsletter_events = DEMO_NEWSLETTER_EVENTS
+    newsletter_events = build_newsletter_events_from_news(news_articles)
     script = await generate_podcast_script(
         news=news_articles,
         newsletter_events=newsletter_events,
@@ -707,7 +782,7 @@ async def get_or_generate_daily_podcast(
 
     _progress("Generating audio", 60)
     audio_bytes = await generate_podcast_audio(script, voice=voice)
-    event_count = len(news_articles) + len(newsletter_events)
+    event_count = len(news_articles)
     _audio_cache[user_id] = (today, audio_bytes)
     logger.info("[Podcast] Cached %d bytes of audio in memory for %s", len(audio_bytes), user_id)
 
