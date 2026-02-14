@@ -8,7 +8,7 @@ import { Mic, Square, Volume2, VolumeX, Loader2 } from "lucide-react";
 import { sendChatMessageStream, transcribeAudio, textToSpeech, textToSpeechStream } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
-import ChatFlowSummary, { stripSummaryFlow } from "@/components/chat/ChatFlowSummary";
+import { stripSummaryFlow } from "@/components/chat/ChatFlowSummary";
 
 /* ── Phased loading indicator ──────────────────────────────────────── */
 
@@ -45,21 +45,6 @@ function LoadingIndicator({ streamPhase }: { streamPhase?: string | null }) {
     </div>
   );
 }
-
-const PRESET_QUESTIONS = [
-  {
-    label: "📈 BTC Price Trend",
-    question: "What is the current price trend for BTC-USD? Give me insights on recent movements.",
-  },
-  {
-    label: "📊 NVDA Stock Analysis",
-    question: "Analyze the current NVDA stock price and recent news sentiment.",
-  },
-  {
-    label: "💡 Trading Advice",
-    question: "What trading strategies would you recommend for a beginner looking to invest in crypto?",
-  },
-];
 
 interface ToolCallInfo {
   name: string;
@@ -168,6 +153,8 @@ function ChatPageInner() {
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
   const [ttsLoadingIndex, setTtsLoadingIndex] = useState<number | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarMessageIndex, setSidebarMessageIndex] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const contextProcessed = useRef(false);
   const voiceInitiatedRef = useRef(false);
@@ -177,6 +164,16 @@ function ChatPageInner() {
   const scheduledSourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const ttsCacheRef = useRef<Map<number, string>>(new Map());
   const { isRecording, startRecording, stopRecording } = useVoiceRecorder();
+
+  // Load Google Sans Flex font
+  useEffect(() => {
+    if (!document.querySelector('link[href*="Google+Sans+Flex"]')) {
+      const link = document.createElement('link');
+      link.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap';
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+  }, []);
 
   useEffect(() => {
     saveMessages(messages);
@@ -564,148 +561,198 @@ function ChatPageInner() {
     }
   };
 
+  const openSidebar = (messageIndex: number) => {
+    setSidebarMessageIndex(messageIndex);
+    setSidebarOpen(true);
+  };
+
+  const closeSidebar = () => {
+    setSidebarOpen(false);
+  };
+
+  const selectedMessage = sidebarMessageIndex !== null ? messages[sidebarMessageIndex] : null;
+
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)]">
-      <div className="flex-1 overflow-y-auto rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-4">
-        {messages.map((msg, i) => (
-          <div key={i} className="group">
-            <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${msg.role === "user"
-                  ? "bg-[var(--primary)] text-white"
-                  : "bg-[var(--background)] border border-[var(--card-border)] text-[var(--foreground)]"
-                  }`}
-              >
-                {msg.role === "assistant" && (
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="text-xs font-medium text-[var(--accent)]">AI Coach</span>
-                    {i > 0 && (
-                      <button
-                        onClick={() => playingIndex === i ? stopTTS() : playTTS(msg.content, i)}
-                        disabled={ttsLoadingIndex !== null}
-                        className={`${ttsLoadingIndex === i || playingIndex === i ? "opacity-100" : "opacity-0 group-hover:opacity-100"} transition-opacity rounded-full p-1 hover:bg-[var(--background-secondary)] disabled:opacity-50`}
-                        title={ttsLoadingIndex === i ? "Generating speech..." : playingIndex === i ? "Stop" : "Play as speech"}
-                      >
-                        {ttsLoadingIndex === i ? (
-                          <Loader2 size={14} className="text-[var(--primary)] animate-spin" />
-                        ) : playingIndex === i ? (
-                          <VolumeX size={14} className="text-[var(--primary)]" />
-                        ) : (
-                          <Volume2 size={14} className="text-[var(--text-muted)]" />
+    <div className="flex h-[calc(100vh-8rem)]" style={{ fontFamily: '"Google Sans Flex", sans-serif', fontOpticalSizing: 'auto', fontStyle: 'normal' }}>
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 overflow-y-auto w-full">
+          <div className="mx-auto w-full max-w-3xl px-4 py-6 space-y-6">
+              {messages.map((msg, i) => (
+              <div key={i} className="group">
+                <div className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed ${msg.role === "user"
+                      ? "bg-[var(--primary)] text-white"
+                      : "bg-transparent text-[var(--foreground)]"
+                      }`}
+                  >
+                    {msg.role === "assistant" && (
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-lg font-semibold text-[var(--accent)]" style={{ fontWeight: 600 }}>DerivAI</span>
+                        {i > 0 && (
+                          <button
+                            onClick={() => playingIndex === i ? stopTTS() : playTTS(msg.content, i)}
+                            disabled={ttsLoadingIndex !== null}
+                            className={`${ttsLoadingIndex === i || playingIndex === i ? "opacity-100" : "opacity-0 group-hover:opacity-100"} transition-opacity rounded-full p-1 hover:bg-[var(--background-secondary)] disabled:opacity-50`}
+                            title={ttsLoadingIndex === i ? "Generating speech..." : playingIndex === i ? "Stop" : "Play as speech"}
+                          >
+                            {ttsLoadingIndex === i ? (
+                              <Loader2 size={14} className="text-[var(--primary)] animate-spin" />
+                            ) : playingIndex === i ? (
+                              <VolumeX size={14} className="text-[var(--primary)]" />
+                            ) : (
+                              <Volume2 size={14} className="text-[var(--text-muted)]" />
+                            )}
+                          </button>
                         )}
+                      </div>
+                    )}
+                    {msg.role === "assistant" ? (
+                      <div className="prose-chat">
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            table: ({ node, ...props }) => (
+                              <div className="overflow-x-auto my-4 rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
+                                <table {...props} className="w-full border-collapse" />
+                              </div>
+                            ),
+                            th: ({ node, ...props }) => (
+                              <th {...props} className="bg-[var(--background-secondary)] px-4 py-3 text-left font-semibold text-[var(--text-primary)] border-b border-[var(--card-border)] whitespace-nowrap" />
+                            ),
+                            td: ({ node, ...props }) => (
+                              <td {...props} className="px-4 py-3 border-b border-[var(--card-border)] last:border-0 text-[var(--text-secondary)]" />
+                            ),
+                            a: ({ node, ...props }) => (
+                              <a {...props} target="_blank" rel="noopener noreferrer" className="text-[var(--primary)] hover:underline" />
+                            )
+                          }}
+                        >
+                          {stripSummaryFlow(msg.content)}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <div className="whitespace-pre-wrap">{msg.content}</div>
+                    )}
+                    
+                    {msg.role === "assistant" && i > 0 && msg.toolCalls?.length && (
+                      <button
+                        onClick={() => openSidebar(i)}
+                        className="mt-2 text-xs text-[var(--primary)] hover:underline cursor-pointer"
+                      >
+                        View {msg.toolCalls.length} tool{msg.toolCalls.length > 1 ? 's' : ''} →
                       </button>
                     )}
                   </div>
-                )}
-                {msg.role === "assistant" ? (
-                  <div className="prose-chat">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        table: ({ node, ...props }) => (
-                          <div className="overflow-x-auto my-4 rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
-                            <table {...props} className="w-full border-collapse" />
-                          </div>
-                        ),
-                        th: ({ node, ...props }) => (
-                          <th {...props} className="bg-[var(--background-secondary)] px-4 py-3 text-left font-semibold text-[var(--text-primary)] border-b border-[var(--card-border)] whitespace-nowrap" />
-                        ),
-                        td: ({ node, ...props }) => (
-                          <td {...props} className="px-4 py-3 border-b border-[var(--card-border)] last:border-0 text-[var(--text-secondary)]" />
-                        ),
-                        a: ({ node, ...props }) => (
-                          <a {...props} target="_blank" rel="noopener noreferrer" className="text-[var(--primary)] hover:underline" />
-                        )
-                      }}
-                    >
-                      {stripSummaryFlow(msg.content)}
-                    </ReactMarkdown>
-                  </div>
-                ) : (
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
-                )}
+                </div>
+
+              </div>
+            ))}
+
+            {loading && <LoadingIndicator streamPhase={streamPhase} />}
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        <div className="w-full p-4">
+          <div className="mx-auto w-full max-w-3xl space-y-4">
+            <div className="rounded-[28px] bg-[var(--card)] border border-[var(--card-border)] p-2 shadow-sm transition-all focus-within:ring-1 focus-within:ring-[var(--primary)]">
+              {voiceStatus && (
+                <div className="mb-2 text-xs text-[var(--primary)] animate-pulse text-center">
+                  {voiceStatus}
+                </div>
+              )}
+              <div className="flex items-center gap-2 pl-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                  placeholder={`Try: "What's the price of AAPL?" or "Get news sentiment for NVDA"`}
+                  className="flex-1 bg-transparent px-2 py-2 text-sm text-white placeholder:text-[var(--muted)]"
+                  style={{ border: 'none', outline: 'none', boxShadow: 'none' }}
+                />
+                
+                <div className="flex items-center gap-1 pr-1">
+                  <button
+                    onClick={handleMicClick}
+                    disabled={loading}
+                    className={`rounded-full p-2.5 transition-all flex items-center justify-center ${
+                      isRecording
+                        ? "bg-[var(--primary)] text-white animate-pulse"
+                        : "text-[var(--text-muted)] hover:bg-[var(--background-secondary)] hover:text-white"
+                    } disabled:opacity-50`}
+                    title={isRecording ? "Stop recording" : "Start recording"}
+                  >
+                    {isRecording ? <Square size={18} /> : <Mic size={18} />}
+                  </button>
+                  
+                  <button
+                    onClick={() => handleSend()}
+                    disabled={loading || !input.trim()}
+                    className="rounded-full bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 cursor-pointer"
+                  >
+                    Send
+                  </button>
+                  
+                  <button
+                    onClick={clearChat}
+                    disabled={messages.length <= 1}
+                    className="rounded-full px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-red-500/10 hover:text-red-400 transition disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                    title="Clear chat"
+                  >
+                    Clear
+                  </button>
+                </div>
               </div>
             </div>
-
-            {!msg.isStreaming && msg.toolCalls && msg.toolCalls.length > 0 && (
-              <div className="mt-2 ml-0 space-y-2">
-                <div className="text-[10px] font-semibold uppercase text-[var(--muted)]">
-                  Tools used ({msg.toolCalls.length})
-                </div>
-                {msg.toolCalls.map((tc, j) => (
-                  <ToolCallCard key={j} tc={tc} index={j} />
-                ))}
-              </div>
-            )}
-
-            {!msg.isStreaming && msg.role === "assistant" && i > 0 && (
-              <ChatFlowSummary markdown={msg.content} />
-            )}
+            
+            <div className="text-center text-[11px] text-[var(--muted)]" style={{ fontWeight: 300, letterSpacing: '0.02em' }}>
+              DYOR · Not financial advice
+            </div>
           </div>
-        ))}
-
-        {loading && <LoadingIndicator streamPhase={streamPhase} />}
-        <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      {messages.length === 1 && !loading && (
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {PRESET_QUESTIONS.map((preset, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleSend(preset.question)}
-              className="flex flex-col items-start gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 text-left transition hover:border-[var(--primary)] hover:bg-[var(--card-hover)] group cursor-pointer"
-            >
-              <span className="text-lg">{preset.label}</span>
-              <span className="text-xs text-[var(--muted)] group-hover:text-[var(--foreground)] line-clamp-2">
-                {preset.question}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="mt-4 rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4">
-        {voiceStatus && (
-          <div className="mb-2 text-xs text-[var(--primary)] animate-pulse text-center">
-            {voiceStatus}
-          </div>
+      {/* Sidebar */}
+      <div
+        className={`transition-all duration-300 ease-in-out border-l border-[var(--card-border)] bg-[var(--background)] ${
+          sidebarOpen ? 'w-96' : 'w-0'
+        } overflow-hidden flex flex-col`}
+      >
+        {sidebarOpen && selectedMessage && (
+          <>
+            <div className="flex items-center justify-between p-4 border-b border-[var(--card-border)]">
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">Message Details</h3>
+              <button
+                onClick={closeSidebar}
+                className="text-[var(--muted)] hover:text-[var(--foreground)] transition"
+                title="Close sidebar"
+              >
+                ✕
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {selectedMessage.toolCalls && selectedMessage.toolCalls.length > 0 ? (
+                <div>
+                  <div className="text-xs font-semibold uppercase text-[var(--muted)] mb-3">
+                    Tools Used ({selectedMessage.toolCalls.length})
+                  </div>
+                  <div className="space-y-2">
+                    {selectedMessage.toolCalls.map((tc, j) => (
+                      <ToolCallCard key={j} tc={tc} index={j} />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-xs text-[var(--muted)] italic">
+                  No tools were used for this message.
+                </div>
+              )}
+            </div>
+          </>
         )}
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSend()}
-            placeholder={`Try: "What's the price of AAPL?" or "Get news sentiment for NVDA"`}
-            className="flex-1 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2.5 text-sm text-white placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none"
-          />
-          <button
-            onClick={handleMicClick}
-            disabled={loading}
-            className={`rounded-lg px-3 py-2.5 transition-all ${isRecording
-              ? "bg-[var(--primary)] text-white animate-pulse shadow-[var(--shadow-primary)]"
-              : "border border-[var(--card-border)] bg-[var(--background)] text-[var(--text-muted)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
-              } disabled:opacity-50`}
-            title={isRecording ? "Stop recording" : "Start recording"}
-          >
-            {isRecording ? <Square size={18} /> : <Mic size={18} />}
-          </button>
-          <button
-            onClick={() => handleSend()}
-            disabled={loading || !input.trim()}
-            className="rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
-          >
-            Send
-          </button>
-          <button
-            onClick={clearChat}
-            disabled={messages.length <= 1}
-            className="rounded-lg border border-[var(--card-border)] px-3 py-2.5 text-sm text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/30 transition disabled:opacity-30 disabled:pointer-events-none"
-            title="Clear chat"
-          >
-            Clear
-          </button>
-        </div>
       </div>
     </div>
   );
