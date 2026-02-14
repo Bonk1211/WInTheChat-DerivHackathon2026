@@ -156,6 +156,7 @@ export default function LivePreview({
                             content={draft.content}
                             hashtags={hashtags}
                             imageUrl={draft.imageUrl}
+                            videoUrl={draft.videoUrl}
                             userName={userName}
                         />
                     )}

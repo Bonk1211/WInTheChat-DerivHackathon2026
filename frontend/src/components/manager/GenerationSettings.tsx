@@ -4,6 +4,7 @@ import { useState } from "react";
 import PersonaSelector from "./PersonaSelector";
 import PreviouslyGenerated, { GeneratedMediaItem } from "./PreviouslyGenerated";
 import CyclingReasoning from "./CyclingReasoning";
+import AvatarDropper from "./AvatarDropper";
 
 interface Draft {
     id: string;
@@ -42,6 +43,8 @@ interface Props {
     onSelectFromGallery: (item: GeneratedMediaItem) => void;
     onDeleteFromGallery: (id: string) => void;
     generationLogs?: string[];
+    avatarImage: string | null;
+    onAvatarChange: (base64: string | null) => void;
 }
 
 const CAPTION_CHIPS = [
@@ -90,8 +93,11 @@ export default function GenerationSettings({
     onSelectFromGallery,
     onDeleteFromGallery,
     generationLogs = [],
+    avatarImage,
+    onAvatarChange,
 }: Props) {
     const [aspectRatio, setAspectRatio] = useState("21.0 x 23.0");
+    const [videoMode, setVideoMode] = useState<"custom" | "presenter">("custom");
 
     const noDraft = !draft;
     const isGenerating = isGeneratingImage || isGeneratingVideo;
@@ -205,21 +211,60 @@ export default function GenerationSettings({
                         <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 text-purple-400 text-xs font-bold border border-purple-500/20">
                             <span>Video generation takes ~1-2 minutes using Gemini Veo 3</span>
                         </div>
+
+                        {/* Video Mode Toggle */}
+                        <div className="space-y-2">
+                            <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
+                                Mode
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                {[
+                                    { id: "custom", label: "Custom Prompt" },
+                                    { id: "presenter", label: "News Presenter" },
+                                ].map((mode) => (
+                                    <button
+                                        key={mode.id}
+                                        onClick={() => setVideoMode(mode.id as "custom" | "presenter")}
+                                        className={`px-4 py-3 rounded-lg text-xs font-bold transition-all border ${
+                                            videoMode === mode.id
+                                                ? "bg-[var(--background)] border-[var(--primary)] text-[var(--primary)]"
+                                                : "bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-secondary)]"
+                                        }`}
+                                    >
+                                        {mode.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Avatar Dropper - shown in presenter mode */}
+                        {videoMode === "presenter" && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
+                                    Your Avatar
+                                </label>
+                                <AvatarDropper
+                                    avatarImage={avatarImage}
+                                    onAvatarChange={onAvatarChange}
+                                />
+                            </div>
+                        )}
+
                         {/* Video Prompt */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[var(--text-secondary)] uppercase tracking-wider ml-1">
-                                Video Prompt
+                                {videoMode === "presenter" ? "Additional Instructions (Optional)" : "Video Prompt"}
                             </label>
                             <div className="relative">
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
                                     className="w-full p-4 pr-12 rounded-xl bg-[var(--background)] border border-[var(--card-border)] outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:border-[var(--primary)] transition-all placeholder:text-[var(--text-muted)]"
-                                    placeholder="Describe your video..."
+                                    placeholder={videoMode === "presenter" ? "Add extra directions for the presenter video..." : "Describe your video..."}
                                 />
                                 <button
                                     onClick={onReprompt}
-                                    disabled={actionLoading || isGenerating || !repromptText.trim()}
+                                    disabled={actionLoading || isGenerating || (videoMode === "custom" && !repromptText.trim()) || (videoMode === "presenter" && !avatarImage)}
                                     className="absolute bottom-3 right-3 p-2 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -228,6 +273,11 @@ export default function GenerationSettings({
                                     </svg>
                                 </button>
                             </div>
+                            {videoMode === "presenter" && !avatarImage && (
+                                <p className="text-xs text-[var(--text-muted)] ml-1">
+                                    Upload an avatar image to enable News Presenter mode
+                                </p>
+                            )}
                         </div>
                     </div>
                 )}

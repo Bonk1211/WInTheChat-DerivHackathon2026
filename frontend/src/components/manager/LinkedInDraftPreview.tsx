@@ -8,6 +8,7 @@ interface Props {
     content: string;
     hashtags?: string[];
     imageUrl?: string;
+    videoUrl?: string;
     userName?: string;
 }
 
@@ -19,7 +20,7 @@ function renderContentWithHashtags(text: string, color: string): ReactNode[] {
     );
 }
 
-export default function LinkedInDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl, userName = "WInTheChat" }: Props) {
+export default function LinkedInDraftPreview({ ticker, changePct, content, hashtags = [], imageUrl, videoUrl, userName = "WInTheChat" }: Props) {
     const isPositive = changePct >= 0;
     const initial = userName.charAt(0).toUpperCase();
 
@@ -78,16 +79,23 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
                 </p>
             </div>
 
-            {/* Image */}
+            {/* Media */}
             <div className="mt-3">
-                {imageUrl ? (
+                {videoUrl ? (
+                    <video
+                        src={videoUrl}
+                        controls
+                        playsInline
+                        className="w-full h-[280px] object-cover bg-black"
+                    />
+                ) : imageUrl ? (
                     <img
                         src={imageUrl}
                         alt={`Generated for ${ticker}`}
                         className="w-full h-[280px] object-cover"
                         onError={(e) => {
                             console.error("Image load error:", e);
-                            e.currentTarget.style.display = 'none'; // simple fallback
+                            e.currentTarget.style.display = 'none';
                         }}
                     />
                 ) : (
