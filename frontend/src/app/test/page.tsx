@@ -35,7 +35,7 @@ interface ScalperData {
 }
 
 /* ---------- constants ---------- */
-const POPULAR_TICKERS = ["AAPL", "NVDA", "TSLA", "MSFT", "AMZN", "GOOGL", "META", "AMD"];
+const POPULAR_TICKERS = ["TSLA", "AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "AMD"];
 const RESOLUTIONS = [
   { value: "1", label: "1 min" },
   { value: "5", label: "5 min" },
@@ -46,7 +46,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 /* ========================================================================= */
 export default function ScalperTestPage() {
-  const [ticker, setTicker] = useState("AAPL");
+  const [ticker, setTicker] = useState("TSLA");
   const [resolution, setResolution] = useState("5");
   const [data, setData] = useState<ScalperData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,6 +96,7 @@ export default function ScalperTestPage() {
     );
     es.onmessage = (event) => {
       try {
+        if (simStreamPausedRef.current) return; // skip SSE updates during animation
         const quote: LiveQuote = JSON.parse(event.data);
         if (quote.price > 0) {
           setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
@@ -122,7 +123,7 @@ export default function ScalperTestPage() {
         const res = await fetch(`${API_BASE}/api/scalper/quote?ticker=${ticker.toUpperCase()}`);
         if (!res.ok) return;
         const quote: LiveQuote = await res.json();
-        if (quote.price > 0) {
+        if (quote.price > 0 && !simStreamPausedRef.current) {
           setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
         }
       } catch { }
@@ -146,12 +147,14 @@ export default function ScalperTestPage() {
   /* cleanup on unmount */
   useEffect(() => () => stopStream(), [stopStream]);
 
-  /* ---------- analyze + start streaming ---------- */
-  const handleAnalyze = async () => {
-    stopStream();
-    setLivePrice(null); // Clear stale live price for previous ticker
-    await fetchAnalysis();
-  };
+  /* ---------- auto-analyze on ticker/resolution change ---------- */
+  useEffect(() => {
+    if (ticker) {
+      stopStream();
+      setLivePrice(null);
+      fetchAnalysis();
+    }
+  }, [ticker, resolution]);
 
   /* start stream after data is loaded */
   useEffect(() => {
@@ -172,28 +175,96 @@ export default function ScalperTestPage() {
   const toggleIndicator = (key: keyof typeof visibleIndicators) => {
     setVisibleIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
   };
-
   /* ---------- simulation controls ---------- */
-  const [simOffset, setSimOffset] = useState(0);
-  const [simLoading, setSimLoading] = useState(false);
+  const [simLoading, setSimLoading] = useState<"up" | "down" | false>(false);
+  const simAnimRef = useRef<number | null>(null);
+  const simStreamPausedRef = useRef(false);
 
   const simAction = async (direction: "up" | "down" | "reset") => {
-    setSimLoading(true);
-    try {
-      const endpoint = direction === "reset" ? "reset" : `price-${direction}`;
-      const res = await fetch(
-        `${API_BASE}/api/simulation/${endpoint}?ticker=${ticker.toUpperCase()}`,
-        { method: "POST" }
-      );
-      if (res.ok) {
-        const json = await res.json();
-        setSimOffset(json.total_offset ?? 0);
-      }
-    } catch (e) {
-      console.error("Simulation error:", e);
-    } finally {
-      setSimLoading(false);
+    setSimLoading(direction === "reset" ? false : direction);
+
+    // Cancel any ongoing animation
+    if (simAnimRef.current) {
+      cancelAnimationFrame(simAnimRef.current);
+      simAnimRef.current = null;
     }
+
+    // Capture the current price BEFORE doing anything
+    const startPrice = livePrice?.price ?? data?.candles[data.candles.length - 1]?.c ?? 0;
+
+    // Pause SSE stream so it doesn't interfere
+    simStreamPausedRef.current = true;
+
+    if (direction === "reset") {
+      // Reset is simple — fire API and unpause
+      fetch(`${API_BASE}/api/simulation/reset?ticker=${ticker.toUpperCase()}`, { method: "POST" }).catch(() => { });
+      simStreamPausedRef.current = false;
+      setSimLoading(false);
+      return;
+    }
+
+    // --- OPTIMISTIC: Calculate target price locally (10% step) and start animating IMMEDIATELY ---
+    const stepDollars = startPrice * 0.10;
+    const targetPrice = direction === "up"
+      ? startPrice + stepDollars
+      : startPrice - stepDollars;
+
+    // Fire API call in background (don't await it before animating)
+    fetch(
+      `${API_BASE}/api/simulation/price-${direction}?ticker=${ticker.toUpperCase()}`,
+      { method: "POST" }
+    ).catch((e) => console.error("Simulation API error:", e));
+
+    // --- Wait 1 second before starting animation ---
+    setTimeout(() => {
+      const duration = 1200; // Smooth, visible animation
+      const startTime = performance.now();
+
+      const animate = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Ease-out curve
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        // Main trend + micro-fluctuations
+        const trend = startPrice + (targetPrice - startPrice) * eased;
+        const noise = (1 - progress) * (Math.random() - 0.5) * Math.abs(targetPrice - startPrice) * 0.05;
+        const animatedPrice = trend + noise;
+
+        setLivePrice((prev) => ({
+          price: animatedPrice,
+          change: prev?.change ?? 0,
+          change_pct: prev?.change_pct ?? 0,
+          high: prev?.high ?? animatedPrice,
+          low: prev?.low ?? animatedPrice,
+          open: prev?.open ?? startPrice,
+          volume: prev?.volume ?? 0,
+          timestamp: Date.now() / 1000,
+        }));
+
+        if (progress < 1) {
+          simAnimRef.current = requestAnimationFrame(animate);
+        } else {
+          // Animation complete — set final price exactly
+          setLivePrice((prev) => ({
+            price: targetPrice,
+            change: prev?.change ?? 0,
+            change_pct: prev?.change_pct ?? 0,
+            high: prev?.high ?? targetPrice,
+            low: prev?.low ?? targetPrice,
+            open: prev?.open ?? startPrice,
+            volume: prev?.volume ?? 0,
+            timestamp: Date.now() / 1000,
+          }));
+          simAnimRef.current = null;
+          simStreamPausedRef.current = false;
+          setSimLoading(false);
+        }
+      };
+
+      simAnimRef.current = requestAnimationFrame(animate);
+    }, 1000); // 1-second delay before animation starts
   };
 
   /* ---------- render ---------- */
@@ -212,40 +283,6 @@ export default function ScalperTestPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {/* Simulation controls */}
-            <div className="flex items-center gap-1.5 bg-[var(--background)] rounded-lg px-2.5 py-1.5 border border-[var(--card-border)]">
-              <span className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider mr-1">Sim</span>
-              <button
-                onClick={() => simAction("up")}
-                disabled={simLoading}
-                className="px-2.5 py-1 rounded-md text-xs font-bold bg-green-600/20 border border-green-500/40 text-green-400 hover:bg-green-600/40 transition-colors disabled:opacity-50"
-                title="Simulate price increase (+10%)"
-              >
-                ▲ Up
-              </button>
-              <button
-                onClick={() => simAction("down")}
-                disabled={simLoading}
-                className="px-2.5 py-1 rounded-md text-xs font-bold bg-red-600/20 border border-red-500/40 text-red-400 hover:bg-red-600/40 transition-colors disabled:opacity-50"
-                title="Simulate price decrease (-10%)"
-              >
-                ▼ Down
-              </button>
-              <button
-                onClick={() => simAction("reset")}
-                disabled={simLoading}
-                className="px-2 py-1 rounded-md text-xs bg-[var(--background-tertiary)] text-[var(--text-muted)] hover:text-white transition-colors disabled:opacity-50"
-                title="Reset simulation to real price"
-              >
-                ↺
-              </button>
-              {simOffset !== 0 && (
-                <span className={`text-xs font-bold ml-1 ${simOffset > 0 ? "text-green-400" : "text-red-400"}`}>
-                  {simOffset > 0 ? "+" : ""}{simOffset.toFixed(2)}
-                </span>
-              )}
-            </div>
-
             {/* Live price ticker */}
             {livePrice && livePrice.price > 0 && (
               <div className="flex items-center gap-2 bg-[var(--background)] rounded-lg px-3 py-1.5 border border-[var(--card-border)]">
@@ -311,9 +348,6 @@ export default function ScalperTestPage() {
             ))}
           </div>
 
-          {/* Separator */}
-          <div className="h-8 w-px bg-[var(--card-border)]" />
-
           {/* Resolution */}
           <div className="flex items-center gap-2">
             <label className="text-xs text-[var(--text-tertiary)] uppercase tracking-wider">
@@ -332,18 +366,6 @@ export default function ScalperTestPage() {
               </button>
             ))}
           </div>
-
-          {/* Separator */}
-          <div className="h-8 w-px bg-[var(--card-border)]" />
-
-          {/* Analyze button */}
-          <button
-            onClick={handleAnalyze}
-            disabled={loading || !ticker}
-            className="px-5 py-2 rounded-lg bg-[var(--primary)] text-white text-sm font-bold hover:bg-[var(--primary-hover)] disabled:opacity-50 transition-colors"
-          >
-            {loading ? "Analyzing..." : "Analyze"}
-          </button>
         </div>
 
         {/* --- Indicator toggles --- */}
@@ -388,7 +410,7 @@ export default function ScalperTestPage() {
           <div className="text-center py-24">
             <div className="text-6xl mb-4">📈</div>
             <h2 className="text-xl font-bold text-[var(--text-secondary)] mb-2">
-              Select a ticker and click Analyze
+              Select a ticker to begin analysis
             </h2>
             <p className="text-sm text-[var(--text-tertiary)] max-w-md mx-auto">
               The system will calculate EMA ribbon, Bollinger Bands, VWAP, detect
@@ -399,79 +421,109 @@ export default function ScalperTestPage() {
         )}
 
         {(data || loading) && (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-5">
-            {/* Chart */}
-            <div>
-              {loading && !data ? (
-                <div className="h-[520px] bg-[var(--card)] rounded-lg animate-pulse flex items-center justify-center">
-                  <span className="text-[var(--text-tertiary)]">Loading chart…</span>
+          <div>
+            {loading && !data ? (
+              <div className="h-[520px] bg-[var(--card)] rounded-lg animate-pulse flex items-center justify-center">
+                <span className="text-[var(--text-tertiary)]">Loading chart…</span>
+              </div>
+            ) : data ? (
+              <div>
+                {/* Chart title bar */}
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg font-bold text-white">
+                      {data.ticker}
+                    </span>
+                    <span className="text-sm text-[var(--text-tertiary)]">
+                      {data.resolution === "1" ? "1-Minute" : data.resolution === "5" ? "5-Minute" : "15-Minute"} Chart
+                    </span>
+                    {data.candles.length > 0 && (
+                      <span className={`text-sm font-bold ${(livePrice?.change ?? (data.candles[data.candles.length - 1].c - data.candles[data.candles.length - 1].o)) >= 0
+                        ? "text-green-400"
+                        : "text-red-400"
+                        }`}>
+                        ${(livePrice?.price ?? data.candles[data.candles.length - 1].c).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                  </div>
                 </div>
-              ) : data ? (
-                <div>
-                  {/* Chart title bar */}
-                  <div className="flex items-center justify-between mb-2 px-1">
-                    <div className="flex items-center gap-3">
-                      <span className="text-lg font-bold text-white">
-                        {data.ticker}
-                      </span>
-                      <span className="text-sm text-[var(--text-tertiary)]">
-                        {data.resolution === "1" ? "1-Minute" : data.resolution === "5" ? "5-Minute" : "15-Minute"} Chart
-                      </span>
-                      {data.candles.length > 0 && (
-                        <span className={`text-sm font-bold ${(livePrice?.change ?? (data.candles[data.candles.length - 1].c - data.candles[data.candles.length - 1].o)) >= 0
-                          ? "text-green-400"
-                          : "text-red-400"
-                          }`}>
-                          ${(livePrice?.price ?? data.candles[data.candles.length - 1].c).toFixed(2)}
-                        </span>
+
+                {/* Chart + Right Panel Layout */}
+                <div className="flex gap-3">
+                  {/* Chart */}
+                  <div className="flex-1">
+                    <ScalperChart
+                      candles={data.candles}
+                      overlays={data.overlays}
+                      markers={data.markers}
+                      lines={data.lines}
+                      visibleIndicators={visibleIndicators}
+                      livePrice={livePrice}
+                    />
+                  </div>
+
+                  {/* Simulation Control Panel */}
+                  <div className="w-40 bg-[var(--card)] rounded-lg p-4 border border-[var(--card-border)] flex flex-col gap-3">
+                    <div className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider text-center font-bold mb-1">Simulate</div>
+
+                    <button
+                      onClick={() => simAction("up")}
+                      disabled={!!simLoading}
+                      className="w-full py-3 rounded-md text-sm font-bold bg-green-600/20 border-2 border-green-500/40 text-green-400 hover:bg-green-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
+                      title="Simulate price increase (+10%)"
+                    >
+                      {simLoading === "up" ? (
+                        <span className="w-4 h-4 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
+                      ) : (
+                        <span className="text-xl">▲</span>
                       )}
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                      <span>{data.candles.length} candles</span>
-                    </div>
-                  </div>
+                      <span className="text-xs">Up</span>
+                    </button>
 
-                  <ScalperChart
-                    candles={data.candles}
-                    overlays={data.overlays}
-                    markers={data.markers}
-                    lines={data.lines}
-                    visibleIndicators={visibleIndicators}
-                    livePrice={livePrice}
-                  />
+                    <button
+                      onClick={() => simAction("down")}
+                      disabled={!!simLoading}
+                      className="w-full py-3 rounded-md text-sm font-bold bg-red-600/20 border-2 border-red-500/40 text-red-400 hover:bg-red-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
+                      title="Simulate price decrease (-10%)"
+                    >
+                      {simLoading === "down" ? (
+                        <span className="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                      ) : (
+                        <span className="text-xl">▼</span>
+                      )}
+                      <span className="text-xs">Down</span>
+                    </button>
 
-                  {/* Legend */}
-                  <div className="flex flex-wrap items-center gap-4 mt-3 px-1 text-[10px] text-[var(--text-muted)]">
-                    {data.lines.map((l, i) => (
-                      <span key={i} className="flex items-center gap-1">
-                        <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: l.color, borderBottom: l.style === "dashed" ? "1px dashed" : undefined }} />
-                        {l.label}: ${l.price.toFixed(2)}
-                      </span>
-                    ))}
-                    {data.markers.map((m, i) => (
-                      <span key={`m${i}`} className="flex items-center gap-1">
-                        <span style={{ color: m.color }} className="text-sm">{m.shape === "arrowUp" ? "▲" : m.shape === "arrowDown" ? "▼" : "●"}</span>
-                        {m.text}
-                      </span>
-                    ))}
+                    <button
+                      onClick={() => simAction("reset")}
+                      disabled={!!simLoading}
+                      className="w-full py-2 rounded-md text-sm bg-[var(--background-tertiary)] border border-[var(--card-border)] text-[var(--text-muted)] hover:text-white hover:border-white/20 transition-colors disabled:opacity-50"
+                      title="Reset simulation to real price"
+                    >
+                      ↺ Reset
+                    </button>
                   </div>
                 </div>
-              ) : null}
-            </div>
 
-            {/* Metrics panel */}
-            <div>
-              <ScalperMetricsPanel
-                signal={data?.signal ?? null}
-                patterns={data?.patterns ?? []}
-                currentPrice={
-                  data && data.candles.length > 0
-                    ? data.candles[data.candles.length - 1].c
-                    : null
-                }
-                loading={loading}
-              />
-            </div>
+                {/* Legend */}
+                <div className="flex flex-wrap items-center gap-4 mt-3 px-1 text-[10px] text-[var(--text-muted)]">
+                  {data.lines.map((l, i) => (
+                    <span key={i} className="flex items-center gap-1">
+                      <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: l.color, borderBottom: l.style === "dashed" ? "1px dashed" : undefined }} />
+                      {l.label}: ${l.price.toFixed(2)}
+                    </span>
+                  ))}
+                  {data.markers.map((m, i) => (
+                    <span key={`m${i}`} className="flex items-center gap-1">
+                      <span style={{ color: m.color }} className="text-sm">{m.shape === "arrowUp" ? "▲" : m.shape === "arrowDown" ? "▼" : "●"}</span>
+                      {m.text}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
 

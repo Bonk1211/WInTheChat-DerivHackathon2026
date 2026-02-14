@@ -1,105 +1,486 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import TerminalPanel from "@/components/trading/TerminalPanel";
-import PriceChart from "@/components/trading/PriceChart";
-import TradeHistory from "@/components/trading/TradeHistory";
-import { getTradeHistory, getStockCandles } from "@/lib/api";
-import { getActiveUserId } from "@/lib/user";
-import type { PricePoint } from "@/lib/types";
+import React, { useState, useCallback, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 
-const DEMO_TRADES = [
-  { id: "1", ticker: "NVDA", action: "buy", amount: 2500, entry_price: 148.50, pnl: -480.00, emotional_tag: "fomo_buy" },
-  { id: "2", ticker: "NVDA", action: "sell", amount: 2020, entry_price: 120.30, pnl: -180.00, emotional_tag: "panic_sell" },
-  { id: "3", ticker: "TSLA", action: "buy", amount: 1800, entry_price: 245.00, pnl: -290.00, emotional_tag: "revenge_trade" },
-  { id: "4", ticker: "AAPL", action: "buy", amount: 3000, entry_price: 223.80, pnl: 150.00, emotional_tag: "disciplined" },
-  { id: "5", ticker: "NVDA", action: "buy", amount: 2200, entry_price: 142.50, pnl: -350.00, emotional_tag: "fomo_buy" },
-  { id: "6", ticker: "MSFT", action: "sell", amount: 1500, entry_price: 415.00, pnl: 220.00, emotional_tag: "disciplined" },
+/* SSR-unsafe (canvas), so dynamic import with no SSR */
+const ScalperChart = dynamic(
+  () => import("@/components/scalper/ScalperChart"),
+  { ssr: false }
+);
+
+/* ---------- types ---------- */
+interface Candle { t: number; o: number; h: number; l: number; c: number; v: number }
+interface Overlay { t: number; ema_9: number | null; ema_13: number | null; ema_21: number | null; ema_50: number | null; bb_upper: number | null; bb_mid: number | null; bb_lower: number | null; vwap: number | null }
+interface Marker { time: number; position: "aboveBar" | "belowBar" | "inBar"; color: string; shape: "arrowUp" | "arrowDown" | "circle" | "square"; text: string }
+interface PriceLine { price: number; color: string; label: string; style: "solid" | "dashed" | "dotted" }
+interface Pattern { type: string; desc: string }
+interface Signal { action: "LONG" | "SHORT" | "WAIT"; confidence: string; entry: number | null; target: number | null; stop_loss: number | null; risk_reward: number | null; time_horizon_minutes: number | null; reasons: string[]; bull_score?: number; bear_score?: number }
+
+interface LiveQuote { price: number; change: number; change_pct: number; high: number; low: number; open: number; volume: number; timestamp: number }
+
+interface ScalperData {
+  ticker: string;
+  resolution: string;
+  candles: Candle[];
+  overlays: Overlay[];
+  patterns: Pattern[];
+  signal: Signal;
+  markers: Marker[];
+  lines: PriceLine[];
+  timestamp: number;
+}
+
+/* ---------- constants ---------- */
+const POPULAR_TICKERS = ["TSLA", "AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "AMD"];
+const RESOLUTIONS = [
+  { value: "1", label: "1 min" },
+  { value: "5", label: "5 min" },
+  { value: "15", label: "15 min" },
 ];
 
-export default function UserPortal() {
-  const [ticker, setTicker] = useState("NVDA");
-  const [trades, setTrades] = useState(DEMO_TRADES);
-  const [prices, setPrices] = useState<PricePoint[]>([]);
-  const [chartLoading, setChartLoading] = useState(false);
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  const loadTrades = async () => {
+/* ========================================================================= */
+export default function UserPortal() {
+  const [ticker, setTicker] = useState("TSLA");
+  const [resolution, setResolution] = useState("5");
+  const [data, setData] = useState<ScalperData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /* live price state */
+  const [livePrice, setLivePrice] = useState<LiveQuote | null>(null);
+  const [streaming, setStreaming] = useState(false);
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /* indicator toggles */
+  const [visibleIndicators, setVisibleIndicators] = useState({
+    ema9: true,
+    ema13: true,
+    ema21: true,
+    ema50: true,
+    bollinger: true,
+    vwap: true,
+  });
+
+  /* ---------- fetch full analysis ---------- */
+  const fetchAnalysis = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const { trades: liveTrades } = await getTradeHistory(getActiveUserId());
-      if (liveTrades.length > 0) {
-        setTrades(liveTrades as typeof DEMO_TRADES);
-      }
-    } catch {
-      // Use demo data
+      const res = await fetch(
+        `${API_BASE}/api/scalper/analysis?ticker=${ticker.toUpperCase()}&resolution=${resolution}&count=100`
+      );
+      if (!res.ok) throw new Error(`API ${res.status}: ${res.statusText}`);
+      const json: ScalperData = await res.json();
+      setData(json);
+    } catch (e: any) {
+      setError(e.message ?? "Failed to fetch");
+    } finally {
+      setLoading(false);
+    }
+  }, [ticker, resolution]);
+
+  /* ---------- SSE live price stream ---------- */
+  const startStream = useCallback(() => {
+    stopStream();
+
+    // SSE for live price
+    const es = new EventSource(
+      `${API_BASE}/api/scalper/stream?ticker=${ticker.toUpperCase()}&interval=3`
+    );
+    es.onmessage = (event) => {
+      try {
+        if (simStreamPausedRef.current) return; // skip SSE updates during animation
+        const quote: LiveQuote = JSON.parse(event.data);
+        if (quote.price > 0) {
+          setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
+        }
+      } catch { }
+    };
+    es.onerror = () => {
+      // SSE failed — fall back to polling
+      es.close();
+      eventSourceRef.current = null;
+      startPolling();
+    };
+    eventSourceRef.current = es;
+    setStreaming(true);
+
+    // Also re-run full analysis every 60s for updated indicators/signals
+    refreshTimerRef.current = setInterval(fetchAnalysis, 60_000);
+  }, [ticker, fetchAnalysis]);
+
+  const startPolling = useCallback(() => {
+    // Fallback: poll /scalper/quote every 3s
+    const id = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/scalper/quote?ticker=${ticker.toUpperCase()}`);
+        if (!res.ok) return;
+        const quote: LiveQuote = await res.json();
+        if (quote.price > 0 && !simStreamPausedRef.current) {
+          setLivePrice(quote); // Chart uses this via livePrice prop — no candle mutation
+        }
+      } catch { }
+    }, 3000);
+    refreshTimerRef.current = id;
+    setStreaming(true);
+  }, [ticker]);
+
+  const stopStream = useCallback(() => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
+    if (refreshTimerRef.current) {
+      clearInterval(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+    setStreaming(false);
+  }, []);
+
+  /* cleanup on unmount */
+  useEffect(() => () => stopStream(), [stopStream]);
+
+  /* ---------- auto-analyze on ticker/resolution change ---------- */
+  useEffect(() => {
+    if (ticker) {
+      stopStream();
+      setLivePrice(null);
+      fetchAnalysis();
+    }
+  }, [ticker, resolution]);
+
+  /* start stream after data is loaded */
+  useEffect(() => {
+    if (data && !streaming && !loading) {
+      startStream();
+    }
+  }, [data, loading]);
+
+  const toggleStream = () => {
+    if (streaming) {
+      stopStream();
+    } else if (data) {
+      startStream();
     }
   };
 
-  const loadCandles = useCallback(async (symbol: string) => {
-    setChartLoading(true);
-    try {
-      const data = await getStockCandles(symbol, "D", 30);
-      const points: PricePoint[] = data.candles.map((c) => ({
-        date: new Date(c.t * 1000).toISOString().split("T")[0],
-        open: c.o,
-        high: c.h,
-        low: c.l,
-        close: c.c,
-        volume: c.v,
-      }));
-      setPrices(points);
-    } catch (err) {
-      console.error("Failed to load candles:", err);
-      setPrices([]);
-    } finally {
-      setChartLoading(false);
+  /* ---------- toggle indicator ---------- */
+  const toggleIndicator = (key: keyof typeof visibleIndicators) => {
+    setVisibleIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+  /* ---------- simulation controls ---------- */
+  const [simLoading, setSimLoading] = useState<"up" | "down" | false>(false);
+  const simAnimRef = useRef<number | null>(null);
+  const simStreamPausedRef = useRef(false);
+
+  const simAction = async (direction: "up" | "down" | "reset") => {
+    setSimLoading(direction === "reset" ? false : direction);
+
+    // Cancel any ongoing animation
+    if (simAnimRef.current) {
+      cancelAnimationFrame(simAnimRef.current);
+      simAnimRef.current = null;
     }
-  }, []);
 
-  useEffect(() => {
-    loadTrades();
-  }, []);
+    // Capture the current price BEFORE doing anything
+    const startPrice = livePrice?.price ?? data?.candles[data.candles.length - 1]?.c ?? 0;
 
-  useEffect(() => {
-    loadCandles(ticker);
-  }, [ticker, loadCandles]);
+    // Pause SSE stream so it doesn't interfere
+    simStreamPausedRef.current = true;
 
+    if (direction === "reset") {
+      // Reset is simple — fire API and unpause
+      fetch(`${API_BASE}/api/simulation/reset?ticker=${ticker.toUpperCase()}`, { method: "POST" }).catch(() => { });
+      simStreamPausedRef.current = false;
+      setSimLoading(false);
+      return;
+    }
+
+    // --- OPTIMISTIC: Calculate target price locally (10% step) and start animating IMMEDIATELY ---
+    const stepDollars = startPrice * 0.10;
+    const targetPrice = direction === "up"
+      ? startPrice + stepDollars
+      : startPrice - stepDollars;
+
+    // Fire API call in background (don't await it before animating)
+    fetch(
+      `${API_BASE}/api/simulation/price-${direction}?ticker=${ticker.toUpperCase()}`,
+      { method: "POST" }
+    ).catch((e) => console.error("Simulation API error:", e));
+
+    // --- Wait 1 second before starting animation ---
+    setTimeout(() => {
+      const duration = 1200; // Smooth, visible animation
+      const startTime = performance.now();
+
+      const animate = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Ease-out curve
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        // Main trend + micro-fluctuations
+        const trend = startPrice + (targetPrice - startPrice) * eased;
+        const noise = (1 - progress) * (Math.random() - 0.5) * Math.abs(targetPrice - startPrice) * 0.05;
+        const animatedPrice = trend + noise;
+
+        setLivePrice((prev) => ({
+          price: animatedPrice,
+          change: prev?.change ?? 0,
+          change_pct: prev?.change_pct ?? 0,
+          high: prev?.high ?? animatedPrice,
+          low: prev?.low ?? animatedPrice,
+          open: prev?.open ?? startPrice,
+          volume: prev?.volume ?? 0,
+          timestamp: Date.now() / 1000,
+        }));
+
+        if (progress < 1) {
+          simAnimRef.current = requestAnimationFrame(animate);
+        } else {
+          // Animation complete — set final price exactly
+          setLivePrice((prev) => ({
+            price: targetPrice,
+            change: prev?.change ?? 0,
+            change_pct: prev?.change_pct ?? 0,
+            high: prev?.high ?? targetPrice,
+            low: prev?.low ?? targetPrice,
+            open: prev?.open ?? startPrice,
+            volume: prev?.volume ?? 0,
+            timestamp: Date.now() / 1000,
+          }));
+          simAnimRef.current = null;
+          simStreamPausedRef.current = false;
+          setSimLoading(false);
+        }
+      };
+
+      simAnimRef.current = requestAnimationFrame(animate);
+    }, 1000); // 1-second delay before animation starts
+  };
+
+  /* ---------- render ---------- */
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      {/* Left: Terminal */}
-      <div className="lg:col-span-1">
-        <TerminalPanel onTradeExecuted={loadTrades} />
-      </div>
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-[var(--font-primary)]">
+      <main className="max-w-[1600px] mx-auto p-6 space-y-5">
+        {/* --- Controls bar --- */}
+        <div className="flex flex-wrap items-center gap-4 bg-[var(--card)] rounded-lg border border-[var(--card-border)] p-4">
+          {/* Ticker input */}
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-[var(--text-tertiary)] uppercase tracking-wider">
+              Ticker
+            </label>
+            <input
+              value={ticker}
+              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              onKeyDown={(e) => e.key === "Enter" && fetchAnalysis()}
+              className="w-24 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-white text-sm font-bold text-center focus:outline-none focus:border-[var(--primary)]"
+              placeholder="AAPL"
+            />
+          </div>
 
-      {/* Right: Chart + History */}
-      <div className="lg:col-span-2 space-y-6">
-        {/* Ticker selector */}
-        <div className="flex gap-2">
-          {["NVDA", "AAPL", "TSLA", "MSFT"].map((t) => (
+          {/* Quick tickers */}
+          <div className="flex items-center gap-1.5">
+            {POPULAR_TICKERS.map((t) => (
+              <button
+                key={t}
+                onClick={() => { setTicker(t); }}
+                className={`text-xs px-2.5 py-1.5 rounded-md transition-colors ${ticker === t
+                  ? "bg-[var(--primary)] text-white"
+                  : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white hover:bg-[var(--background-tertiary)]"
+                  }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {/* Resolution */}
+          <div className="flex items-center gap-2">
+            <label className="text-xs text-[var(--text-tertiary)] uppercase tracking-wider">
+              Interval
+            </label>
+            {RESOLUTIONS.map((r) => (
+              <button
+                key={r.value}
+                onClick={() => setResolution(r.value)}
+                className={`text-xs px-3 py-1.5 rounded-md transition-colors ${resolution === r.value
+                  ? "bg-[var(--primary)] text-white"
+                  : "bg-[var(--background)] text-[var(--text-tertiary)] hover:text-white"
+                  }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* --- Indicator toggles --- */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-[var(--text-tertiary)] uppercase tracking-wider mr-2">
+            Overlays:
+          </span>
+          {([
+            { key: "ema9" as const, label: "EMA 9", color: "#00FF88" },
+            { key: "ema13" as const, label: "EMA 13", color: "#00CCFF" },
+            { key: "ema21" as const, label: "EMA 21", color: "#FF9900" },
+            { key: "ema50" as const, label: "EMA 50", color: "#FF4466" },
+            { key: "bollinger" as const, label: "Bollinger Bands", color: "#888888" },
+            { key: "vwap" as const, label: "VWAP", color: "#FFD700" },
+          ]).map(({ key, label, color }) => (
             <button
-              key={t}
-              onClick={() => setTicker(t)}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${ticker === t
-                  ? "bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]"
-                  : "border border-[var(--card-border)] bg-[var(--card)] text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
+              key={key}
+              onClick={() => toggleIndicator(key)}
+              className={`text-xs px-3 py-1.5 rounded-full border transition-all flex items-center gap-1.5 ${visibleIndicators[key]
+                ? "border-white/20 bg-white/5"
+                : "border-transparent bg-[var(--background-secondary)] opacity-40"
                 }`}
             >
-              {t}
+              <span
+                className="w-2.5 h-2.5 rounded-full inline-block"
+                style={{ backgroundColor: color }}
+              />
+              {label}
             </button>
           ))}
         </div>
 
-        {chartLoading ? (
-          <div className="flex h-[320px] items-center justify-center rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-[var(--shadow-m)]">
-            <div className="flex items-center gap-3 text-[var(--text-muted)]">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
-              <span className="text-sm">Loading {ticker} chart data...</span>
-            </div>
+        {/* --- Error --- */}
+        {error && (
+          <div className="bg-red-900/30 border border-red-500/50 text-red-300 rounded-lg p-4 text-sm">
+            ❌ {error}
           </div>
-        ) : (
-          <PriceChart data={prices} ticker={ticker} />
         )}
-        <TradeHistory trades={trades} />
-      </div>
+
+        {/* --- Main layout: chart + panel --- */}
+        {!data && !loading && !error && (
+          <div className="text-center py-24">
+            <div className="text-6xl mb-4">📈</div>
+            <h2 className="text-xl font-bold text-[var(--text-secondary)] mb-2">
+              Select a ticker to begin analysis
+            </h2>
+            <p className="text-sm text-[var(--text-tertiary)] max-w-md mx-auto">
+              The system will calculate EMA ribbon, Bollinger Bands, VWAP, detect
+              patterns, and generate a BUY / SELL / WAIT signal with entry, target,
+              and stop loss levels drawn on the chart.
+            </p>
+          </div>
+        )}
+
+        {(data || loading) && (
+          <div>
+            {loading && !data ? (
+              <div className="h-[520px] bg-[var(--card)] rounded-lg animate-pulse flex items-center justify-center">
+                <span className="text-[var(--text-tertiary)]">Loading chart…</span>
+              </div>
+            ) : data ? (
+              <div>
+                {/* Chart title bar */}
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg font-bold text-white">
+                      {data.ticker}
+                    </span>
+                    <span className="text-sm text-[var(--text-tertiary)]">
+                      {data.resolution === "1" ? "1-Minute" : data.resolution === "5" ? "5-Minute" : "15-Minute"} Chart
+                    </span>
+                    {data.candles.length > 0 && (
+                      <span className={`text-sm font-bold ${(livePrice?.change ?? (data.candles[data.candles.length - 1].c - data.candles[data.candles.length - 1].o)) >= 0
+                        ? "text-green-400"
+                        : "text-red-400"
+                        }`}>
+                        ${(livePrice?.price ?? data.candles[data.candles.length - 1].c).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                  </div>
+                </div>
+
+                {/* Chart + Right Panel Layout */}
+                <div className="flex gap-3">
+                  {/* Chart */}
+                  <div className="flex-1">
+                    <ScalperChart
+                      candles={data.candles}
+                      overlays={data.overlays}
+                      markers={data.markers}
+                      lines={data.lines}
+                      visibleIndicators={visibleIndicators}
+                      livePrice={livePrice}
+                    />
+                  </div>
+
+                  {/* Simulation Control Panel */}
+                  <div className="w-40 bg-[var(--card)] rounded-lg p-4 border border-[var(--card-border)] flex flex-col gap-3">
+                    <div className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider text-center font-bold mb-1">Simulate</div>
+
+                    <button
+                      onClick={() => simAction("up")}
+                      disabled={!!simLoading}
+                      className="w-full py-3 rounded-md text-sm font-bold bg-green-600/20 border-2 border-green-500/40 text-green-400 hover:bg-green-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
+                      title="Simulate price increase (+10%)"
+                    >
+                      {simLoading === "up" ? (
+                        <span className="w-4 h-4 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
+                      ) : (
+                        <span className="text-xl">▲</span>
+                      )}
+                      <span className="text-xs">Up</span>
+                    </button>
+
+                    <button
+                      onClick={() => simAction("down")}
+                      disabled={!!simLoading}
+                      className="w-full py-3 rounded-md text-sm font-bold bg-red-600/20 border-2 border-red-500/40 text-red-400 hover:bg-red-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
+                      title="Simulate price decrease (-10%)"
+                    >
+                      {simLoading === "down" ? (
+                        <span className="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />
+                      ) : (
+                        <span className="text-xl">▼</span>
+                      )}
+                      <span className="text-xs">Down</span>
+                    </button>
+
+                    <button
+                      onClick={() => simAction("reset")}
+                      disabled={!!simLoading}
+                      className="w-full py-2 rounded-md text-sm bg-[var(--background-tertiary)] border border-[var(--card-border)] text-[var(--text-muted)] hover:text-white hover:border-white/20 transition-colors disabled:opacity-50"
+                      title="Reset simulation to real price"
+                    >
+                      ↺ Reset
+                    </button>
+                  </div>
+                </div>
+
+                {/* Legend */}
+                <div className="flex flex-wrap items-center gap-4 mt-3 px-1 text-[10px] text-[var(--text-muted)]">
+                  {data.lines.map((l, i) => (
+                    <span key={i} className="flex items-center gap-1">
+                      <span className="w-4 h-0.5 inline-block" style={{ backgroundColor: l.color, borderBottom: l.style === "dashed" ? "1px dashed" : undefined }} />
+                      {l.label}: ${l.price.toFixed(2)}
+                    </span>
+                  ))}
+                  {data.markers.map((m, i) => (
+                    <span key={`m${i}`} className="flex items-center gap-1">
+                      <span style={{ color: m.color }} className="text-sm">{m.shape === "arrowUp" ? "▲" : m.shape === "arrowDown" ? "▼" : "●"}</span>
+                      {m.text}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+
+      </main>
     </div>
   );
 }
