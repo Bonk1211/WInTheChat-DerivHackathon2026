@@ -203,7 +203,7 @@ export function generateImage(data: { ticker: string; content: string; platform?
 }
 
 // Video Generation (async start + poll pattern)
-export function startVideoGeneration(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }) {
+export function startVideoGeneration(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string; avatar_image?: string }) {
   return request<{ job_id: string }>("/api/start-video", {
     method: "POST",
     body: JSON.stringify(data),
@@ -217,7 +217,7 @@ export function getVideoStatus(jobId: string) {
 }
 
 /** High-level helper: starts generation then polls until done. */
-export async function generateVideo(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string }): Promise<{ video_url: string }> {
+export async function generateVideo(data: { ticker: string; content: string; platform?: string; style?: string; manual_prompt?: string; avatar_image?: string }): Promise<{ video_url: string }> {
   const { job_id } = await startVideoGeneration(data);
 
   // Poll every 5 seconds for up to 10 minutes
