@@ -94,13 +94,21 @@ DEMO_NEWSLETTER = [
 
 
 @router.get("/users/{user_id}/newsletter")
-async def get_newsletter(user_id: str):
-    """Get personalized event-driven newsletter for a user."""
-    # --- DEMO HACK: return hardcoded newsletter for all users (hackathon demo) ---
-    # TODO: restore dynamic Supabase queries after demo
-    # Previously: queried user_newsletters + market_events, then content_drafts as fallback
-    return {"events": DEMO_NEWSLETTER}
-    # --- END DEMO HACK ---
+async def get_newsletter(user_id: str, user_email: str | None = None):
+    """Get personalized event-driven newsletter for a user.
+
+    If ``user_email`` is provided, simulation events are filtered to only
+    include entries matching that email.  Shared/seed events (no
+    ``user_email`` field) are always included.
+    """
+    if user_email:
+        events = [
+            e for e in DEMO_NEWSLETTER
+            if e.get("user_email") is None or e.get("user_email") == user_email
+        ]
+    else:
+        events = list(DEMO_NEWSLETTER)
+    return {"events": events}
 
 
 @router.get("/users/{user_id}/profile")
