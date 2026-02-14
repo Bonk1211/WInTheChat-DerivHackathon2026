@@ -200,8 +200,8 @@ export default function UserPortal() {
       return;
     }
 
-    // --- OPTIMISTIC: Calculate target price locally (10% step) and start animating IMMEDIATELY ---
-    const stepDollars = startPrice * 0.10;
+    // --- OPTIMISTIC: Calculate target price locally (5% step) and start animating IMMEDIATELY ---
+    const stepDollars = startPrice * 0.05;
     const targetPrice = direction === "up"
       ? startPrice + stepDollars
       : startPrice - stepDollars;
@@ -424,7 +424,7 @@ export default function UserPortal() {
                       onClick={() => simAction("up")}
                       disabled={!!simLoading}
                       className="w-full py-3 rounded-md text-sm font-bold bg-green-600/20 border-2 border-green-500/40 text-green-400 hover:bg-green-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
-                      title="Simulate price increase (+10%)"
+                      title="Simulate price increase (+5%)"
                     >
                       {simLoading === "up" ? (
                         <span className="w-4 h-4 border-2 border-green-400/30 border-t-green-400 rounded-full animate-spin" />
@@ -438,7 +438,7 @@ export default function UserPortal() {
                       onClick={() => simAction("down")}
                       disabled={!!simLoading}
                       className="w-full py-3 rounded-md text-sm font-bold bg-red-600/20 border-2 border-red-500/40 text-red-400 hover:bg-red-600/40 transition-colors disabled:opacity-50 flex flex-col items-center justify-center gap-1.5"
-                      title="Simulate price decrease (-10%)"
+                      title="Simulate price decrease (-5%)"
                     >
                       {simLoading === "down" ? (
                         <span className="w-4 h-4 border-2 border-red-400/30 border-t-red-400 rounded-full animate-spin" />

@@ -1,17 +1,24 @@
 "use client";
 
-export default function SidebarRight() {
+interface SidebarRightProps {
+    onTickerClick?: (ticker: string) => void;
+}
+
+export default function SidebarRight({ onTickerClick }: SidebarRightProps) {
     const trending = [
         { ticker: "META", name: "Meta", change: "+2.4%", up: true, subtitle: "Social" },
+        { ticker: "NVDA", name: "NVIDIA", change: "-1.2%", up: false, subtitle: "Semis" },
+        { ticker: "TSLA", name: "Tesla", change: "+3.1%", up: true, subtitle: "EV" },
+        { ticker: "GOOGL", name: "Alphabet", change: "+0.9%", up: true, subtitle: "Tech" },
         { ticker: "AMD", name: "AMD", change: "-1.8%", up: false, subtitle: "Semis" },
-        { ticker: "GOOG", name: "Alphabet", change: "+0.9%", up: true, subtitle: "Tech" },
-        { ticker: "MSFT", name: "Microsoft", change: "0.0%", up: null, subtitle: "Software" },
+        { ticker: "MSFT", name: "Microsoft", change: "+1.5%", up: true, subtitle: "Software" },
     ];
 
     const events = [
-        { time: "Today, 2:00 PM EST", title: "FOMC Meeting Minutes", impact: "High Volatility", color: "bg-red-500" },
-        { time: "Feb 05, Pre-Market", title: "LLY Earnings Report", impact: "Earnings", color: "bg-blue-500" },
-        { time: "Feb 07, 8:30 AM EST", title: "Non-Farm Payrolls", impact: "Macro Data", color: "bg-orange-500" },
+        { time: "Feb 15, 2:00 PM EST", title: "FOMC Meeting Minutes", impact: "High Volatility", color: "bg-red-500" },
+        { time: "Feb 17, Pre-Market", title: "NVDA Earnings Report", impact: "Earnings", color: "bg-blue-500" },
+        { time: "Feb 18, 8:30 AM EST", title: "Housing Starts Data", impact: "Macro Data", color: "bg-orange-500" },
+        { time: "Feb 19, 4:00 PM EST", title: "Tech M&A Deadline", impact: "Corporate", color: "bg-purple-500" },
     ];
 
     const iconClasses = "w-3.5 h-3.5 fill-current";
@@ -35,7 +42,11 @@ export default function SidebarRight() {
                 </h3>
                 <div className="space-y-4">
                     {trending.map((item) => (
-                        <div key={item.ticker} className="flex items-center justify-between group cursor-pointer hover:bg-white/[0.02] p-1.5 -mx-1.5 rounded-lg transition-colors">
+                        <div
+                            key={item.ticker}
+                            className="flex items-center justify-between group cursor-pointer hover:bg-white/[0.02] p-1.5 -mx-1.5 rounded-lg transition-colors"
+                            onClick={() => onTickerClick?.(item.ticker)}
+                        >
                             <div className="flex items-center gap-3">
                                 <div className="flex h-8 w-8 items-center justify-center rounded bg-[var(--background-tertiary)] text-[10px] font-bold text-[var(--foreground)] group-hover:bg-[var(--primary)]/10 group-hover:text-[var(--primary)] transition-colors">
                                     {item.ticker}
