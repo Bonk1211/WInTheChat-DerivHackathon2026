@@ -17,6 +17,7 @@ class VideoRequest(BaseModel):
     platform: str = "x"
     style: str = "Modern Flat Vector"
     manual_prompt: str | None = None
+    avatar_image: str | None = None
 
 
 class StartVideoResponse(BaseModel):
@@ -38,6 +39,7 @@ async def _run_video_job(job_id: str, req: VideoRequest):
             platform=req.platform,
             style=req.style,
             manual_prompt=req.manual_prompt,
+            avatar_image=req.avatar_image,
         )
         _video_jobs[job_id] = {"status": "done", "video_url": video_url, "error": None}
     except Exception as e:

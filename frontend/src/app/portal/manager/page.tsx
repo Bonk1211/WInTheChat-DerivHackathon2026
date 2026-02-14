@@ -16,6 +16,8 @@ import {
 } from "@/components/manager/PreviouslyGenerated";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
 import { getActiveUserName } from "@/lib/user";
+import { AVATAR_STORAGE_KEY } from "@/components/manager/AvatarDropper";
+import { saveDraftMedia, loadDraftMedia } from "@/lib/mediaStore";
 
 
 interface Draft {
@@ -180,10 +182,13 @@ export default function ManagerPortal() {
   const [linkedinPosting, setLinkedinPosting] = useState(false);
   const [linkedinResult, setLinkedinResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [generationLogs, setGenerationLogs] = useState<string[]>([]);
+  const [avatarImage, setAvatarImage] = useState<string | null>(null);
 
-  // Load gallery from localStorage on mount
+  // Load gallery + avatar from localStorage on mount
   useEffect(() => {
     setGeneratedMedia(loadGeneratedMedia());
+    const storedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY);
+    if (storedAvatar) setAvatarImage(storedAvatar);
   }, []);
 
   // Use connected state for the status indicator
@@ -241,11 +246,16 @@ export default function ManagerPortal() {
   //     // Event detail fetch failed
   //   }
   // }, []);
-  const handleEventSelect = useCallback((eventId: string) => {
+  const handleEventSelect = useCallback(async (eventId: string) => {
     setSelectedEventId(eventId);
     const demoDraft = DEMO_DRAFTS_BY_EVENT[eventId];
     if (demoDraft) {
-      setDrafts([demoDraft]);
+      // Restore any previously generated media from IndexedDB
+      const saved = await loadDraftMedia(demoDraft.id);
+      const restored = saved
+        ? { ...demoDraft, imageUrl: saved.imageUrl, videoUrl: saved.videoUrl }
+        : demoDraft;
+      setDrafts([restored]);
       setCompletedIds(new Set());
     }
   }, []);
@@ -342,6 +352,7 @@ export default function ManagerPortal() {
               : d
           )
         );
+        saveDraftMedia(currentDraft.id, { imageUrl: response.image_url });
         saveToGallery("image", response.image_url, repromptText);
         setRepromptText("");
         setIsGeneratingImage(false);
@@ -353,7 +364,8 @@ export default function ManagerPortal() {
           content: currentDraft.content,
           platform: currentDraft.platform,
           style: selectedStyle,
-          manual_prompt: repromptText
+          manual_prompt: repromptText,
+          avatar_image: avatarImage || undefined,
         });
         setDrafts(prev =>
           prev.map(d =>
@@ -362,6 +374,7 @@ export default function ManagerPortal() {
               : d
           )
         );
+        saveDraftMedia(currentDraft.id, { videoUrl: response.video_url });
         saveToGallery("video", response.video_url, repromptText);
         setRepromptText("");
         setIsGeneratingVideo(false);
@@ -391,6 +404,7 @@ export default function ManagerPortal() {
             : d
         )
       );
+      saveDraftMedia(currentDraft.id, { imageUrl: response.image_url });
       saveToGallery("image", response.image_url);
     } catch (error) {
       console.error("Image generation failed", error);
@@ -446,6 +460,7 @@ export default function ManagerPortal() {
         content: currentDraft.content,
         platform: currentDraft.platform,
         style: selectedStyle,
+        avatar_image: avatarImage || undefined,
       });
       setDrafts(prev =>
         prev.map(d =>
@@ -454,6 +469,7 @@ export default function ManagerPortal() {
             : d
         )
       );
+      saveDraftMedia(currentDraft.id, { videoUrl: response.video_url });
       saveToGallery("video", response.video_url);
     } catch (error) {
       console.error("Video generation failed", error);
@@ -487,6 +503,7 @@ export default function ManagerPortal() {
             : d
         )
       );
+      saveDraftMedia(currentDraft.id, { imageUrl: item.url });
     } else {
       setDrafts(prev =>
         prev.map(d =>
@@ -495,6 +512,7 @@ export default function ManagerPortal() {
             : d
         )
       );
+      saveDraftMedia(currentDraft.id, { videoUrl: item.url });
     }
   };
 
@@ -648,6 +666,8 @@ export default function ManagerPortal() {
               onSelectFromGallery={handleSelectFromGallery}
               onDeleteFromGallery={handleDeleteFromGallery}
               generationLogs={generationLogs}
+              avatarImage={avatarImage}
+              onAvatarChange={setAvatarImage}
             />
           </div>
 
