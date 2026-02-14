@@ -1,6 +1,10 @@
 // API client for backend communication
 
-import type { NewsEvent } from "./types";
+import type { NewsEvent, PodcastData, PodcastProgress as PodcastProgressType } from "./types";
+
+// Re-export specific types if needed by consumers of api.ts
+export type PodcastResult = PodcastData;
+export type PodcastProgress = PodcastProgressType;
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -427,25 +431,7 @@ export async function getFearAndGreed(): Promise<FearGreedData> {
 
 // Podcast — uses explicit Next.js API routes for long timeout support
 
-export interface PodcastResult {
-  id: string;
-  script: string;
-  date: string;
-  event_count: number;
-  duration_estimate: string;
-  tickers: string[];
-  news_data: { headline: string; source: string; summary: string; datetime: number; url: string; ticker: string; type: string }[];
-  key_takeaways: string[];
-  chapters: { label: string; estimated_pct: number }[];
-  cached: boolean;
-}
-
-export interface PodcastProgress {
-  step: string;
-  pct: number;
-  result?: PodcastResult;
-  error?: string;
-}
+// Podcast types imported from ./types
 
 /**
  * Generate a daily podcast with real-time progress via SSE.

@@ -73,65 +73,75 @@ export default function MarketMoodGauge() {
   const monthChange = describeDelta(monthDelta);
 
   return (
-    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4">
-      <div className="flex items-center gap-1 text-xs font-medium text-[var(--text-muted)]">
-        <Activity size={12} />
+    <div className="flex h-full flex-col justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-sm">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-muted)]">
+        <Activity size={14} />
         <span>Market Mood</span>
       </div>
 
-      <div className="mt-2 flex items-center gap-4">
-        <svg viewBox="0 0 100 58" className="w-24 flex-shrink-0">
+      <div className="relative mt-6 flex flex-col items-center">
+        {/* Semi-circle Gauge */}
+        <svg viewBox="0 0 100 60" className="w-48 overflow-visible">
+          <defs>
+            <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#ef4444" /> {/* Red/Fear */}
+              <stop offset="50%" stopColor="#eab308" /> {/* Yellow/Neutral */}
+              <stop offset="100%" stopColor="#22c55e" /> {/* Green/Greed */}
+            </linearGradient>
+          </defs>
+          {/* Background Track */}
           <path
-            d={describeArc(cx, cy, radius, 0, 180)}
+            d="M 10 50 A 40 40 0 0 1 90 50"
             fill="none"
             stroke="var(--background-tertiary)"
-            strokeWidth="6"
+            strokeWidth="8"
             strokeLinecap="round"
           />
+          {/* Colored Arc (Dynamic based on score?) - Actually reference shows full gradient track usually, with needle indicating position. 
+              Let's make the track the gradient and the needle the indicator. */}
           <path
-            d={describeArc(cx, cy, radius, 0, scoreDeg)}
+            d="M 10 50 A 40 40 0 0 1 90 50"
             fill="none"
-            stroke={color}
-            strokeWidth="6"
+            stroke="url(#gaugeGradient)"
+            strokeWidth="8"
             strokeLinecap="round"
           />
+          {/* Needle */}
           <line
-            x1={cx}
-            y1={cy}
-            x2={nx}
-            y2={ny}
-            stroke="var(--foreground)"
-            strokeWidth="1.5"
+            x1="50"
+            y1="50"
+            x2={50 + 35 * Math.cos(Math.PI * (1 - score / 100))}
+            y2={50 - 35 * Math.sin(Math.PI * (1 - score / 100))}
+            stroke="white"
+            strokeWidth="3"
             strokeLinecap="round"
+            className="transition-all duration-1000 ease-out"
           />
-          <circle cx={cx} cy={cy} r="3" fill="var(--foreground)" />
-          <text
-            x={cx}
-            y={cy + 12}
-            textAnchor="middle"
-            className="text-[9px] font-bold"
-            fill="var(--foreground)"
-          >
-            {score}
-          </text>
+          <circle cx="50" cy="50" r="4" fill="white" />
         </svg>
-        <div className="flex-1">
-          <div className="text-sm font-bold capitalize" style={{ color }}>
-            {rating}
+
+        <div className="mt-[-20px] text-center">
+          <h2 className="text-3xl font-bold text-white tracking-tight">{rating}</h2>
+          <p className="text-[10px] font-medium uppercase tracking-widest text-[var(--text-muted)] mt-1">
+            Score: {score}/100
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-2 border-t border-[var(--card-border)] pt-4">
+        <div>
+          <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Trend</p>
+          <div className={`mt-1 flex items-center gap-1.5 text-xs font-bold ${dayChange.color}`}>
+            <span>{dayChange.icon}</span>
+            {dayChange.text}
           </div>
-          <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
-            <span className={dayChange.color}>
-              {dayChange.icon} {dayChange.text}
-            </span>
-            <span>•</span>
-            <span className={weekChange.color}>
-              1W: {weekChange.icon} {weekChange.text}
-            </span>
-            <span>•</span>
-            <span className={monthChange.color}>
-              1M: {monthChange.icon} {monthChange.text}
-            </span>
-          </div>
+        </div>
+        <div className="text-right">
+          <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider">Previous</p>
+          <p className="mt-1 text-xs font-bold text-[var(--text-secondary)]">
+            {/* Approximate previous rating logic or just use static text if real data is missing */}
+            {previous_close < 25 ? "Is Fearful" : previous_close < 45 ? "Fearful" : previous_close < 55 ? "Neutral" : "Greedy"}
+          </p>
         </div>
       </div>
     </div>

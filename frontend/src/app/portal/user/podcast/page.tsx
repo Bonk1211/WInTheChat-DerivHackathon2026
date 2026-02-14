@@ -1,41 +1,211 @@
 "use client";
 
-import { useState } from "react";
-import PodcastPlayer from "@/components/newsletter/PodcastPlayer";
-import PodcastHistory from "@/components/podcast/PodcastHistory";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { getDailyPodcastAudio, getDailyPodcastByDate, generateDailyPodcast, type PodcastData, type PodcastProgress } from "@/lib/api";
 import { getActiveUserId } from "@/lib/user";
+import PodcastGeneratorCard from "@/components/podcast/PodcastGeneratorCard";
+import MarketMoodGauge from "@/components/podcast/MarketMoodGauge";
+import PodcastHistory from "@/components/podcast/PodcastHistory";
+import FeaturedBriefings from "@/components/podcast/FeaturedBriefings";
 
 export default function PodcastPage() {
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const userId = getActiveUserId();
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+
+  // Podcast Data State
+  const [podcast, setPodcast] = useState<PodcastData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Generation State
+  const [generating, setGenerating] = useState(false);
+  const [progressStep, setProgressStep] = useState("");
+  const [progressPct, setProgressPct] = useState(0);
+
+  // Audio State
+  const [audioLoaded, setAudioLoaded] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+    };
+  }, []);
+
+  // Load Audio function
+  const loadAudio = useCallback(async (data: PodcastData) => {
+    try {
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+      const blob = await getDailyPodcastAudio(userId, data.date === new Date().toISOString().split('T')[0] ? undefined : data.date);
+      const url = URL.createObjectURL(blob);
+      blobUrlRef.current = url;
+
+      const audio = new Audio(url);
+      audio.addEventListener("loadedmetadata", () => {
+        setDuration(audio.duration);
+        setAudioLoaded(true);
+      });
+      audio.addEventListener("play", () => setPlaying(true));
+      audio.addEventListener("pause", () => setPlaying(false));
+      audio.addEventListener("timeupdate", () => setCurrentTime(audio.currentTime));
+      audio.addEventListener("ended", () => {
+        setPlaying(false);
+        setCurrentTime(0);
+      });
+
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      audioRef.current = audio;
+    } catch (e) {
+      console.error("Failed to load audio", e);
+      setAudioLoaded(false);
+      // Don't show critical error, just audio unavailable
+    }
+  }, [userId]);
+
+  // Fetch Podcast (Initial or Date Selection)
+  useEffect(() => {
+    const fetchPodcast = async () => {
+      // If no date selected, try to load today's podcast (but don't fail if strictly not found, just show generator)
+      // Actually, standard behavior: try to load today's. If 404, show generator.
+      // If date selected, load that date.
+
+      const dateToFetch = selectedDate || new Date().toISOString().split('T')[0];
+      const isToday = dateToFetch === new Date().toISOString().split('T')[0];
+
+      setLoading(true);
+      setError(null);
+      setPodcast(null);
+      setAudioLoaded(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        setPlaying(false);
+      }
+
+      try {
+        const result = await getDailyPodcastByDate(userId, dateToFetch);
+        // Transform result to match PodcastData if needed (api returns compatible shape)
+        setPodcast(result);
+        loadAudio(result);
+      } catch (e) {
+        // If it's today and not found, that's normal -> Ready to Generate
+        if (!isToday) {
+          setError(e instanceof Error ? e.message : "Failed to load podcast");
+        }
+        // If today and not found, podcast remains null, UI shows Generator
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPodcast();
+  }, [userId, selectedDate, loadAudio]);
+
+  const handleGenerate = async (voice: string) => {
+    setGenerating(true);
+    setError(null);
+    setProgressStep("Initializing...");
+    setProgressPct(0);
+
+    const onProgress = (p: PodcastProgress) => {
+      setProgressStep(p.step);
+      setProgressPct(p.pct);
+    };
+
+    try {
+      const result = await generateDailyPodcast(userId, undefined, voice, onProgress);
+      setPodcast(result);
+      loadAudio(result);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const togglePlay = () => {
+    if (!audioRef.current) return;
+    if (playing) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play().catch(console.error);
+    }
+  };
+
+  const seekTo = (time: number) => {
+    if (!audioRef.current) return;
+    audioRef.current.currentTime = time;
+    setCurrentTime(time);
+  };
+
+  const handleChapterPlay = (pct: number) => {
+    if (!audioRef.current || !duration) return;
+    const time = (pct / 100) * duration;
+    audioRef.current.currentTime = time;
+    setCurrentTime(time);
+    if (!playing) audioRef.current.play().catch(console.error);
+  };
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Daily Market Podcast
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          AI-generated audio briefing of today&apos;s market news and
-          personalized coaching
-        </p>
+    <div className="flex flex-col gap-6 h-[calc(100vh-6rem)] w-full max-w-[1600px] mx-auto overflow-hidden p-1">
+      {/* Top Row: 3 Columns */}
+      <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 flex-grow min-h-0">
+        {/* Main Player / Generator (Left) */}
+        <div className="lg:col-span-3 h-full">
+          <PodcastGeneratorCard
+            podcast={podcast}
+            generating={generating}
+            onGenerate={handleGenerate}
+            progressStep={progressStep}
+            progressPct={progressPct}
+            audioLoaded={audioLoaded}
+            playing={playing}
+            currentTime={currentTime}
+            duration={duration}
+            onTogglePlay={togglePlay}
+            onSeek={seekTo}
+            error={error}
+          />
+        </div>
+
+        {/* Market Mood (Center) */}
+        <div className="lg:col-span-3 h-full">
+          <MarketMoodGauge />
+        </div>
+
+        {/* History (Right) */}
+        <div className="lg:col-span-4 h-full">
+          <PodcastHistory
+            userId={userId}
+            selectedDate={selectedDate}
+            onSelectDate={(date) => {
+              // Check if date is today
+              const today = new Date().toISOString().split('T')[0];
+              if (date === today) setSelectedDate(null); // Switch to today view
+              else setSelectedDate(date);
+            }}
+          />
+        </div>
       </div>
 
-      <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 min-w-0">
-          <PodcastPlayer 
-            userId={userId} 
-            selectedDate={selectedDate}
-            onDateChange={setSelectedDate}
-          />
-        </div>
-        <div className="lg:col-span-1 min-w-0">
-          <PodcastHistory 
-            userId={userId} 
-            onSelectDate={setSelectedDate}
-            selectedDate={selectedDate}
-          />
-        </div>
+      {/* Bottom Row: Featured Briefings */}
+      <div className="flex-shrink-0">
+        <FeaturedBriefings
+          chapters={podcast?.chapters || []}
+          duration={duration}
+          onPlayChapter={handleChapterPlay}
+        />
       </div>
     </div>
   );
