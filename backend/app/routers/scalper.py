@@ -17,6 +17,12 @@ logger = logging.getLogger(__name__)
 
 FINNHUB_BASE = "https://finnhub.io/api/v1"
 
+# ---------------------------------------------------------------------------
+# Price simulation — in-memory offset per ticker
+# ---------------------------------------------------------------------------
+_sim_offset: dict[str, float] = {}          # ticker -> cumulative $ offset
+_SIM_STEP_PCT = 0.10                         # default 10% step
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -415,6 +421,8 @@ async def scalper_analysis(
 
 async def _fetch_live_quote(symbol: str) -> dict:
     """Get real-time quote from Finnhub, fallback to yfinance fast_info."""
+    offset = _sim_offset.get(symbol, 0.0)
+
     api_key = os.getenv("FINHNHUB_API_KEY", "")
     if api_key:
         try:
@@ -426,12 +434,14 @@ async def _fetch_live_quote(symbol: str) -> dict:
                 resp.raise_for_status()
                 d = resp.json()
                 if d.get("c", 0) != 0:
+                    raw = round(d["c"], 2)
+                    price = round(raw + offset, 2)
                     return {
-                        "price": round(d["c"], 2),
-                        "change": round(d.get("d", 0) or 0, 2),
-                        "change_pct": round(d.get("dp", 0) or 0, 2),
-                        "high": round(d.get("h", 0), 2),
-                        "low": round(d.get("l", 0), 2),
+                        "price": price,
+                        "change": round((d.get("d", 0) or 0) + offset, 2),
+                        "change_pct": round(((price - d.get("o", raw)) / d.get("o", raw)) * 100, 2) if d.get("o", 0) else round(d.get("dp", 0) or 0, 2),
+                        "high": round(max(d.get("h", 0), price), 2),
+                        "low": round(min(d.get("l", 0), price), 2),
                         "open": round(d.get("o", 0), 2),
                         "volume": 0,
                         "timestamp": int(time.time()),
@@ -443,13 +453,16 @@ async def _fetch_live_quote(symbol: str) -> dict:
     try:
         tk = yf.Ticker(symbol)
         info = tk.fast_info
+        raw = round(float(info.last_price), 2)
+        price = round(raw + offset, 2)
+        prev_close = float(info.previous_close)
         return {
-            "price": round(float(info.last_price), 2),
-            "change": round(float(info.last_price - info.previous_close), 2),
-            "change_pct": round(float((info.last_price - info.previous_close) / info.previous_close * 100), 2),
-            "high": round(float(getattr(info, "day_high", info.last_price)), 2),
-            "low": round(float(getattr(info, "day_low", info.last_price)), 2),
-            "open": round(float(getattr(info, "open", info.last_price)), 2),
+            "price": price,
+            "change": round(price - prev_close, 2),
+            "change_pct": round((price - prev_close) / prev_close * 100, 2),
+            "high": round(max(float(getattr(info, "day_high", raw)), price), 2),
+            "low": round(min(float(getattr(info, "day_low", raw)), price), 2),
+            "open": round(float(getattr(info, "open", raw)), 2),
             "volume": int(getattr(info, "last_volume", 0)),
             "timestamp": int(time.time()),
         }
@@ -489,3 +502,4 @@ async def scalper_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
+
