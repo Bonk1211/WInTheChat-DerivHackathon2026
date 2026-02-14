@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getOnboardingProfile } from "@/lib/api";
+import { getActiveUserId } from "@/lib/user";
 
 import WizardStep from "@/components/onboarding/WizardStep";
 import {
@@ -15,27 +17,24 @@ import {
   CheckCircle2
 } from "lucide-react";
 
-// --- Types ---
-
 interface ProfileData {
-  // Experience
+ 
   investment_experience_years: string;
   products_traded: string[];
   trading_frequency_per_month: string;
 
-  // Objective & Risk
+ 
   investment_objective: string;
   investment_horizon: string;
   risk_tolerance: string;
   max_acceptable_loss_pct: number;
 
-  // Financials
+  
   employment_status: string;
   annual_income_range: string;
   liquid_net_worth_usd: string;
   total_net_worth_usd: string;
 
-  // Compliance
   country_residence: string;
   state_residence: string;
   source_of_funds: string;
@@ -57,8 +56,6 @@ const INITIAL_DATA: ProfileData = {
   state_residence: "",
   source_of_funds: "",
 };
-
-// --- Helper Components ---
 
 function SelectionCard({
   selected,
@@ -99,13 +96,17 @@ function SelectionCard({
   );
 }
 
-// --- Main Page Component ---
+//Main Page
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const searchParams = useSearchParams();
+  const isEditMode = searchParams.get("edit") === "true";
+
+  const [step, setStep] = useState(isEditMode ? 1 : 0);
   const [data, setData] = useState<ProfileData>(INITIAL_DATA);
   const [loading, setLoading] = useState(false);
+  const [prefilling, setPrefilling] = useState(isEditMode);
   const [user, setUser] = useState<{ id: string; name: string } | null>(null);
   const [result, setResult] = useState<{
     suitability_tier: string;
@@ -113,14 +114,48 @@ export default function OnboardingPage() {
   } | null>(null);
 
   useEffect(() => {
-    // Load local user
     const stored = localStorage.getItem("user");
     if (stored) {
       setUser(JSON.parse(stored));
     } else {
-      // router.push("/login"); // Uncomment in prod
     }
   }, []);
+
+  // Pre-fill data during edit mode
+  useEffect(() => {
+    if (!isEditMode || !user) return;
+
+    const fetchProfile = async () => {
+      try {
+        const res = await getOnboardingProfile(user.id);
+        if (res.profile) {
+          const p = res.profile as Record<string, any>;
+          setData({
+            investment_experience_years: p.investment_experience_years || "",
+            products_traded: p.products_traded || [],
+            trading_frequency_per_month: p.trading_frequency_per_month || "",
+            investment_objective: p.investment_objective || "",
+            investment_horizon: p.investment_horizon || "",
+            risk_tolerance: p.risk_tolerance || "",
+            max_acceptable_loss_pct: p.max_acceptable_loss_pct ?? 10,
+            employment_status: p.employment_status || "",
+            annual_income_range: p.annual_income_range || "",
+            liquid_net_worth_usd: p.liquid_net_worth_usd || "",
+            total_net_worth_usd: p.total_net_worth_usd || "",
+            country_residence: p.country_residence || "",
+            state_residence: p.state_residence || "",
+            source_of_funds: p.source_of_funds || "",
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load existing profile:", e);
+      } finally {
+        setPrefilling(false);
+      }
+    };
+
+    fetchProfile();
+  }, [isEditMode, user]);
 
   const update = (field: keyof ProfileData, value: any) => {
     setData((prev) => ({ ...prev, [field]: value }));
@@ -171,9 +206,19 @@ export default function OnboardingPage() {
     }
   };
 
-  // --- Step Renders ---
+  // Show loading state while pre-filling data in edit mode
+  if (prefilling) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center p-4">
+        <div className="flex items-center gap-3 text-[var(--text-muted)]">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--text-muted)]/20 border-t-[var(--primary)]" />
+          Loading your profile...
+        </div>
+      </div>
+    );
+  }
 
-  // Step 0: Welcome
+
   if (step === 0) {
     return (
       <WizardStep
@@ -214,15 +259,14 @@ export default function OnboardingPage() {
     );
   }
 
-  // Step 1: Experience
   if (step === 1) {
     const canContinue = !!data.investment_experience_years && !!data.trading_frequency_per_month && data.products_traded.length > 0;
 
     return (
       <WizardStep
-        title="Experience"
-        subtitle="Tell us about your trading journey"
-        onBack={prevStep}
+        title={isEditMode ? "Edit Experience" : "Experience"}
+        subtitle={isEditMode ? "Update your trading experience details" : "Tell us about your trading journey"}
+        onBack={isEditMode ? () => router.back() : prevStep}
         onContinue={nextStep}
         canContinue={canContinue}
       >
@@ -285,14 +329,13 @@ export default function OnboardingPage() {
     );
   }
 
-  // Step 2: Objectives & Risk
   if (step === 2) {
     const canContinue = !!data.investment_objective && !!data.investment_horizon && !!data.risk_tolerance;
 
     return (
       <WizardStep
-        title="Objectives & Risk"
-        subtitle="Help us manage your insights responsibly"
+        title={isEditMode ? "Edit Objectives & Risk" : "Objectives & Risk"}
+        subtitle={isEditMode ? "Update your investment preferences" : "Help us manage your insights responsibly"}
         onBack={prevStep}
         onContinue={nextStep}
         canContinue={canContinue}
@@ -387,14 +430,13 @@ export default function OnboardingPage() {
     );
   }
 
-  // Step 3: Financial Profile
   if (step === 3) {
     const canContinue = !!data.employment_status && !!data.annual_income_range && !!data.liquid_net_worth_usd;
 
     return (
       <WizardStep
-        title="Financial Profile"
-        subtitle="Required for regulatory suitability check"
+        title={isEditMode ? "Edit Financial Profile" : "Financial Profile"}
+        subtitle={isEditMode ? "Update your financial information" : "Required for regulatory suitability check"}
         onBack={prevStep}
         onContinue={nextStep}
         canContinue={canContinue}
@@ -456,14 +498,13 @@ export default function OnboardingPage() {
     );
   }
 
-  // Step 4: Compliance & Submit
   if (step === 4) {
     const canContinue = !!data.country_residence;
 
     return (
       <WizardStep
-        title="Final Details"
-        subtitle="Review and confirm"
+        title={isEditMode ? "Edit Final Details" : "Final Details"}
+        subtitle={isEditMode ? "Update and re-submit your profile" : "Review and confirm"}
         onBack={prevStep}
         onContinue={handleSubmit}
         canContinue={canContinue}
@@ -509,7 +550,10 @@ export default function OnboardingPage() {
             <div className="flex gap-3">
               <Shield className="text-[var(--primary)] shrink-0" size={20} />
               <div className="text-xs text-[var(--text-secondary)]">
-                By proceeding, you confirm that the information provided is accurate and you understand the risks associated with trading financial products.
+                {isEditMode
+                  ? "Your profile will be updated and your suitability tier will be re-assessed based on your new choices."
+                  : "By proceeding, you confirm that the information provided is accurate and you understand the risks associated with trading financial products."
+                }
               </div>
             </div>
           </div>
@@ -518,7 +562,6 @@ export default function OnboardingPage() {
     );
   }
 
-  // Step 5: Results
   if (step === 5 && result) {
     const tierConfig: Record<string, { color: string; gradient: string; icon: string; description: string }> = {
       Conservative: {
@@ -551,9 +594,9 @@ export default function OnboardingPage() {
 
     return (
       <WizardStep
-        title="Your Trading Profile"
-        subtitle="Based on your responses, here's your suitability assessment"
-        onContinue={() => router.push("/portal/user")}
+        title={isEditMode ? "Updated Trading Profile" : "Your Trading Profile"}
+        subtitle={isEditMode ? "Your suitability has been re-assessed based on your updated choices" : "Based on your responses, here's your suitability assessment"}
+        onContinue={() => router.push(isEditMode ? "/portal/user/profile" : "/portal/user")}
         showContinue={true}
       >
         <div className="space-y-6">
@@ -592,7 +635,10 @@ export default function OnboardingPage() {
             <div className="flex gap-3">
               <CheckCircle2 className="text-green-500 shrink-0" size={20} />
               <div className="text-xs text-[var(--text-secondary)]">
-                Your profile has been saved and your suitability tier has been recorded. Your trading insights and coaching will be personalized based on this assessment.
+                {isEditMode
+                  ? "Your profile has been updated and your suitability tier has been re-assessed. Your trading insights and coaching will now reflect these changes."
+                  : "Your profile has been saved and your suitability tier has been recorded. Your trading insights and coaching will be personalized based on this assessment."
+                }
               </div>
             </div>
           </div>

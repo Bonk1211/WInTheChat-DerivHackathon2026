@@ -574,3 +574,20 @@ export function updateFavorites(
     body: JSON.stringify({ action, ticker, source }),
   });
 }
+
+// Onboarding Profile
+export function getOnboardingProfile(userId: string) {
+  return request<{ profile: Record<string, unknown> | null }>(`/api/users/${userId}/onboarding`);
+}
+
+export function saveOnboardingProfile(userId: string, data: Record<string, unknown>) {
+  return request<{
+    success: boolean;
+    message: string;
+    suitability_tier: string;
+    confidence: Record<string, number>;
+  }>(`/api/users/${userId}/onboarding`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}

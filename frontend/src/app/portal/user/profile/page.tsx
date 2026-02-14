@@ -127,6 +127,14 @@ export default function ProfilePage() {
                   <p className="text-sm text-[var(--text-secondary)] mt-1">{cfg.description}</p>
                 </div>
               </div>
+              <div className="mt-4 flex justify-end">
+                <a
+                  href="/onboarding?edit=true"
+                  className="rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--card-hover)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  Edit Trading Profile
+                </a>
+              </div>
             </div>
           );
         }
