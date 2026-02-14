@@ -6,7 +6,8 @@ import GenerationSettings from "@/components/manager/GenerationSettings";
 import LivePreview from "@/components/manager/LivePreview";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
-import { generateCaption, generateCaptionStream, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft, postToLinkedIn } from "@/lib/api";
+import { generateCaption, generateCaptionStream, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
+import { useLinkedIn } from "@/hooks/useLinkedIn";
 import {
   GeneratedMediaItem,
   loadGeneratedMedia,
@@ -15,7 +16,7 @@ import {
 } from "@/components/manager/PreviouslyGenerated";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
 import { getActiveUserName } from "@/lib/user";
-import ThemeToggle from "@/components/manager/ThemeToggle";
+
 
 interface Draft {
   id: string;
@@ -157,23 +158,7 @@ export default function ManagerPortal() {
   const [persona, setPersona] = useState("calm_analyst");
   const userName = getActiveUserName() || "WInTheChat";
 
-  // Theme state
-  const [theme, setTheme] = useState<"light" | "dark">("light");
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
-    setTheme(newTheme);
-    localStorage.setItem("theme", newTheme);
-  };
 
   // Draft state — starts empty, populated by real events
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -203,6 +188,7 @@ export default function ManagerPortal() {
 
   // Use connected state for the status indicator
   const { events, connected } = useWebSocket();
+  const linkedIn = useLinkedIn();
   const { runAnalysis, runEventTrigger, loading: analysisLoading, error: analysisError } = useAnalysis();
 
   // Fetch past events on mount
@@ -555,7 +541,7 @@ export default function ManagerPortal() {
     setLinkedinPosting(true);
     setLinkedinResult(null);
     try {
-      const res = await postToLinkedIn(currentDraft.content, currentDraft.imageUrl);
+      const res = await linkedIn.postToLinkedIn(currentDraft.content, currentDraft.imageUrl);
       if (res.success) {
         setLinkedinResult({ type: "success", message: "Posted to LinkedIn successfully!" });
       } else {
@@ -569,28 +555,28 @@ export default function ManagerPortal() {
   };
 
   return (
-    <div className={`neumorphic ${theme === "dark" ? "dark" : ""} bg-[var(--background)] text-[var(--foreground)] min-h-screen p-6 space-y-6 flex flex-col font-mono transition-colors duration-300`}>
+    <div className="space-y-6 flex flex-col">
       {/* Top controls */}
-      <div className="flex items-center justify-between rounded-3xl bg-[var(--card)] px-8 py-5 shadow-neu-flat">
+      <div className="flex items-center justify-between rounded-xl bg-[var(--card)] border border-[var(--card-border)] px-8 py-5">
         {/* ... (unchanged) */}
         {/* Left: Title & Status */}
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[var(--background)] shadow-neu-pressed flex items-center justify-center text-[var(--primary)]">
+            <div className="w-10 h-10 rounded-full bg-[var(--background-tertiary)] flex items-center justify-center text-[var(--primary)]">
               <Zap className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-black tracking-tight text-[var(--foreground)]">Content Manager</h1>
           </div>
 
-          <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors ${connected
-            ? "text-emerald-600 shadow-neu-pressed"
-            : "text-red-500 shadow-neu-pressed"
+          <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors border border-[var(--card-border)] ${connected
+            ? "text-emerald-500"
+            : "text-red-500"
             }`}>
             {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
             <span>{connected ? "System Online" : "Offline"}</span>
           </div>
 
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+
         </div>
 
         {/* Right: Post Actions - REMOVED (moved to LivePreview) */}
@@ -599,9 +585,9 @@ export default function ManagerPortal() {
 
       {linkedinResult && (
         <div
-          className={`flex items-center justify-between rounded-2xl p-4 text-sm font-medium shadow-neu-pressed ${linkedinResult.type === "success"
-            ? "text-emerald-600 bg-emerald-50/50"
-            : "text-red-500 bg-red-50/50"
+          className={`flex items-center justify-between rounded-xl p-4 text-sm font-medium border border-[var(--card-border)] ${linkedinResult.type === "success"
+            ? "text-emerald-500 bg-emerald-500/10"
+            : "text-red-500 bg-red-500/10"
             }`}
         >
           <span>{linkedinResult.message}</span>
@@ -615,7 +601,7 @@ export default function ManagerPortal() {
       )}
 
       {analysisError && (
-        <div className="rounded-2xl p-4 text-sm text-[var(--danger)] bg-red-50/50 shadow-neu-pressed font-medium">
+        <div className="rounded-xl p-4 text-sm text-[var(--danger)] bg-red-500/10 border border-[var(--card-border)] font-medium">
           {analysisError}
         </div>
       )}

@@ -39,7 +39,7 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
   const isHorizontal = orientation === "horizontal";
 
   return (
-    <div className="rounded-3xl bg-[var(--card)] shadow-neu-flat h-full flex flex-col overflow-hidden">
+    <div className="rounded-xl bg-[var(--card)] border border-[var(--card-border)] h-full flex flex-col overflow-hidden">
 
 
       {/* Events List */}
@@ -74,7 +74,7 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
             return (
               <div
                 key={`ws-${i}`}
-                className={`group p-5 rounded-2xl bg-[var(--background)] shadow-neu-flat cursor-pointer hover:shadow-neu-hover transition-all animate-fade-in relative overflow-hidden active:shadow-neu-pressed flex-shrink-0 ${isHorizontal ? "w-[320px]" : "w-full"
+                className={`group p-5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] cursor-pointer hover:border-[var(--primary)] transition-all animate-fade-in relative overflow-hidden flex-shrink-0 ${isHorizontal ? "w-[320px]" : "w-full"
                   }`}
               >
                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-[var(--primary)]" />
@@ -85,7 +85,7 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
                     )}
                     {changePct !== 0 && (
                       <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-bold shadow-neu-pressed ${isPositive
+                        className={`text-xs px-2 py-0.5 rounded-full font-bold ${isPositive
                           ? "text-emerald-600 bg-emerald-50/50"
                           : "text-red-500 bg-red-50/50"
                           }`}
@@ -127,18 +127,18 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
               <div
                 key={event.id || `past-${i}`}
                 onClick={() => onEventSelect?.(event.id)}
-                className={`group p-5 rounded-2xl cursor-pointer transition-all border-l-4 flex-shrink-0 ${selectedEventId === event.id
-                  ? "bg-[var(--background)] shadow-neu-pressed border-[var(--primary)]"
+                className={`group p-5 rounded-xl cursor-pointer transition-all border-l-4 flex-shrink-0 border border-[var(--card-border)] ${selectedEventId === event.id
+                  ? "bg-[var(--background)] !border-l-[var(--primary)]"
                   : event.status === "processing"
-                    ? "bg-[var(--background)] shadow-neu-flat border-blue-400"
-                    : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover border-transparent"
+                    ? "bg-[var(--background)] !border-l-blue-400"
+                    : "bg-[var(--background)] hover:border-[var(--primary)] !border-l-transparent"
                   } ${isHorizontal ? "w-[320px]" : "w-full"}`}
               >
                 <div className="flex justify-between items-start mb-3">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-lg text-[var(--foreground)]">{event.ticker}</span>
                     <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-bold shadow-neu-pressed ${isPositive
+                      className={`text-xs px-2 py-0.5 rounded-full font-bold ${isPositive
                         ? "text-emerald-600 bg-emerald-50/50"
                         : "text-red-500 bg-red-50/50"
                         }`}
@@ -169,7 +169,7 @@ export default function EventFeed({ events, pastEvents = [], onEventSelect, sele
         {/* Empty state */}
         {!hasRealEvents && !hasPastEvents && !loading && (
           <div className="flex flex-col items-center justify-center py-12 text-center w-full">
-            <div className="w-16 h-16 rounded-full bg-[var(--background)] shadow-neu-pressed flex items-center justify-center mb-4 text-[var(--text-muted)]">
+            <div className="w-16 h-16 rounded-full bg-[var(--background-tertiary)] flex items-center justify-center mb-4 text-[var(--text-muted)]">
               <span className="text-2xl">⚡</span>
             </div>
             <p className="text-sm font-bold text-[var(--text-secondary)] mb-1">No events yet</p>

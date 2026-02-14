@@ -27,7 +27,7 @@ export default function CyclingReasoning({ logs, isLoading = false }: Props) {
     const latestLog = logs[logs.length - 1] || "Initializing...";
 
     return (
-        <div className="rounded-2xl bg-[var(--background)] shadow-neu-pressed overflow-hidden transition-all duration-300">
+        <div className="rounded-xl bg-[var(--background)] border border-[var(--card-border)] overflow-hidden transition-all duration-300">
             {/* Header - always visible */}
             <button
                 onClick={() => setExpanded(!expanded)}
@@ -38,11 +38,10 @@ export default function CyclingReasoning({ logs, isLoading = false }: Props) {
                     {isLoading && (
                         <div className="absolute inset-0 bg-[var(--primary)]/20 rounded-full animate-ping" />
                     )}
-                    <div className={`relative p-1.5 rounded-full transition-colors ${
-                        isLoading
+                    <div className={`relative p-1.5 rounded-full transition-colors ${isLoading
                             ? "text-[var(--primary)]"
                             : "text-emerald-500"
-                    }`}>
+                        }`}>
                         <Brain className="w-4 h-4" />
                     </div>
                 </div>
@@ -86,9 +85,8 @@ export default function CyclingReasoning({ logs, isLoading = false }: Props) {
 
             {/* Expanded reasoning trace */}
             <div
-                className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                    expanded ? "max-h-48 opacity-100" : "max-h-0 opacity-0"
-                }`}
+                className={`transition-all duration-300 ease-in-out overflow-hidden ${expanded ? "max-h-48 opacity-100" : "max-h-0 opacity-0"
+                    }`}
             >
                 <div className="border-t border-[var(--card)]" />
                 <div
@@ -103,20 +101,18 @@ export default function CyclingReasoning({ logs, isLoading = false }: Props) {
                         >
                             {/* Step connector line */}
                             <div className="flex flex-col items-center flex-shrink-0 pt-1">
-                                <div className={`w-1.5 h-1.5 rounded-full ${
-                                    i === logs.length - 1 && isLoading
+                                <div className={`w-1.5 h-1.5 rounded-full ${i === logs.length - 1 && isLoading
                                         ? "bg-[var(--primary)] shadow-[0_0_6px_var(--primary)]"
                                         : "bg-[var(--text-muted)]/40"
-                                }`} />
+                                    }`} />
                                 {i < logs.length - 1 && (
                                     <div className="w-px h-full min-h-[8px] bg-[var(--text-muted)]/20 mt-0.5" />
                                 )}
                             </div>
-                            <p className={`text-xs leading-relaxed ${
-                                i === logs.length - 1 && isLoading
+                            <p className={`text-xs leading-relaxed ${i === logs.length - 1 && isLoading
                                     ? "text-[var(--foreground)] font-medium"
                                     : "text-[var(--text-muted)]"
-                            }`}>
+                                }`}>
                                 {log}
                             </p>
                         </div>
