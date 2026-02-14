@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { getDailyPodcastAudio, getDailyPodcastByDate, generateDailyPodcast, type PodcastData, type PodcastProgress } from "@/lib/api";
+import { getDailyPodcastAudio, getDailyPodcastByDate, generateDailyPodcast, type PodcastProgress } from "@/lib/api";
+import type { PodcastData } from "@/lib/types"; // Import from types.ts if not exported from api.ts
 import { getActiveUserId } from "@/lib/user";
 import PodcastGeneratorCard from "@/components/podcast/PodcastGeneratorCard";
 import MarketMoodGauge from "@/components/podcast/MarketMoodGauge";
@@ -11,6 +12,7 @@ import FeaturedBriefings from "@/components/podcast/FeaturedBriefings";
 export default function PodcastPage() {
   const userId = getActiveUserId();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedPodcastId, setSelectedPodcastId] = useState<string | null>(null);
 
   // Podcast Data State
   const [podcast, setPodcast] = useState<PodcastData | null>(null);
@@ -46,7 +48,7 @@ export default function PodcastPage() {
   const loadAudio = useCallback(async (data: PodcastData) => {
     try {
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-      const blob = await getDailyPodcastAudio(userId, data.date === new Date().toISOString().split('T')[0] ? undefined : data.date);
+      const blob = await getDailyPodcastAudio(userId, data.date === new Date().toISOString().split('T')[0] ? undefined : data.date, data.id);
       const url = URL.createObjectURL(blob);
       blobUrlRef.current = url;
 
@@ -94,13 +96,17 @@ export default function PodcastPage() {
       }
 
       try {
-        const result = await getDailyPodcastByDate(userId, dateToFetch);
+        // If we have a specific ID selected, use it. Otherwise fall back to date logic.
+        // Note: getDailyPodcastByDate now supports podcastId as 3rd arg
+        // If we have a specific ID selected, use it. Otherwise fall back to date logic.
+        // Note: getDailyPodcastByDate now supports podcastId as 3rd arg
+        const result = await getDailyPodcastByDate(userId, dateToFetch, selectedPodcastId || undefined);
         // Transform result to match PodcastData if needed (api returns compatible shape)
         setPodcast(result);
         loadAudio(result);
       } catch (e) {
         // If it's today and not found, that's normal -> Ready to Generate
-        if (!isToday) {
+        if (!isToday && !selectedPodcastId) {
           setError(e instanceof Error ? e.message : "Failed to load podcast");
         }
         // If today and not found, podcast remains null, UI shows Generator
@@ -110,7 +116,7 @@ export default function PodcastPage() {
     };
 
     fetchPodcast();
-  }, [userId, selectedDate, loadAudio]);
+  }, [userId, selectedDate, selectedPodcastId, loadAudio]);
 
   const handleGenerate = async (voice: string) => {
     setGenerating(true);
@@ -133,6 +139,22 @@ export default function PodcastPage() {
       setGenerating(false);
     }
   };
+
+  const handleGenerateNew = useCallback(() => {
+    setSelectedPodcastId(null);
+    setSelectedDate(null);
+    setPodcast(null);
+    setAudioLoaded(false);
+    setPlaying(false);
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+  }, []); // Empty deps as setters are stable
+
+  const handleSelectPodcast = useCallback((id: string, date: string) => {
+    setSelectedPodcastId(id);
+    setSelectedDate(date);
+  }, []);
 
   const togglePlay = () => {
     if (!audioRef.current) return;
@@ -187,14 +209,12 @@ export default function PodcastPage() {
         {/* History (Right) */}
         <div className="lg:col-span-4 h-full">
           <PodcastHistory
-            userId={userId}
+            // Pass undefined userId to fetch ALL podcasts
+            // userId={userId} 
             selectedDate={selectedDate}
-            onSelectDate={(date) => {
-              // Check if date is today
-              const today = new Date().toISOString().split('T')[0];
-              if (date === today) setSelectedDate(null); // Switch to today view
-              else setSelectedDate(date);
-            }}
+            selectedPodcastId={selectedPodcastId}
+            onSelectPodcast={handleSelectPodcast}
+            onGenerateNew={handleGenerateNew}
           />
         </div>
       </div>

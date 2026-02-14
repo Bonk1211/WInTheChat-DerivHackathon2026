@@ -674,32 +674,40 @@ def get_cached_audio(user_id: str, date: str | None = None) -> bytes | None:
     return None
 
 
-async def load_podcast_from_supabase(user_id: str, date: str | None = None) -> dict | None:
-    """Load existing podcast from Supabase for given user+date.
+async def load_podcast_from_supabase(user_id: str | None = None, date: str | None = None, podcast_id: str | None = None) -> dict | None:
+    """Load existing podcast from Supabase.
 
     Args:
-        user_id: User ID
-        date: Date in YYYY-MM-DD format (defaults to today)
+        user_id: User ID (optional if podcast_id is provided)
+        date: Date in YYYY-MM-DD format (defaults to today if looking up by user_id)
+        podcast_id: Specific podcast ID to load (overrides user_id/date logic)
 
     Returns:
         The podcast row dict, or None if not found
     """
     from backend.app.services.supabase_client import get_supabase
 
-    target_date = date or datetime.now().strftime("%Y-%m-%d")
-
     try:
         sb = get_supabase()
-        resp = (
-            sb.table("daily_podcasts")
-            .select("*")
-            .eq("user_id", user_id)
-            .eq("podcast_date", target_date)
-            .limit(1)
-            .execute()
-        )
+        query = sb.table("daily_podcasts").select("*")
+
+        if podcast_id:
+            # Lookup by ID
+            query = query.eq("id", podcast_id)
+        elif user_id:
+            # Lookup by user + date
+            target_date = date or datetime.now().strftime("%Y-%m-%d")
+            query = query.eq("user_id", user_id).eq("podcast_date", target_date)
+        else:
+            return None
+
+        resp = query.limit(1).execute()
         if resp.data and len(resp.data) > 0:
-            logger.info("[Podcast] Loaded cached podcast from Supabase for %s on %s", user_id, target_date)
+            if podcast_id:
+                logger.info("[Podcast] Loaded podcast %s from Supabase", podcast_id)
+            else:
+                target_date = date or datetime.now().strftime("%Y-%m-%d")
+                logger.info("[Podcast] Loaded cached podcast from Supabase for %s on %s", user_id, target_date)
             return resp.data[0]
     except Exception as e:
         logger.error("[Podcast] Failed to load podcast from Supabase: %s", e)
