@@ -17,14 +17,18 @@ import "@xyflow/react/dist/style.css";
 
 interface Section {
     title: string;
-    keyPoint: string;
+    keyPoints: string[];
 }
 
 /**
  * Extract the first meaningful sentence/fragment from a block of text.
  * Prefers sentences with numbers/prices/percentages.
  */
-function extractKeyPoint(text: string): string {
+/**
+ * Extract multiple key points (bullet style) from a block of text.
+ * Prefers sentences with numbers/prices/percentages or list items.
+ */
+function extractKeyPoints(text: string): string[] {
     const cleaned = text
         .replace(/\[\[\d+\]\]\([^)]*\)/g, "") // strip citations
         .replace(/\[\d+\]/g, "")              // strip [1] refs
@@ -32,15 +36,54 @@ function extractKeyPoint(text: string): string {
         .replace(/`[^`]+`/g, "")              // strip inline code
         .trim();
 
-    // Try to find a sentence with a number (most informative)
-    const sentences = cleaned.split(/(?<=[.!?])\s+/);
-    const withNumber = sentences.find((s) => /\$[\d,.]+|[\d,.]+%|\d{2,}/.test(s));
-    if (withNumber) return withNumber.trim();
+    if (!cleaned) return [];
 
-    // Fall back to first sentence
-    if (sentences[0]) return sentences[0].trim();
+    let segments: string[] = [];
 
-    return "";
+    // Check if text is a list
+    const isList = /^\s*(?:[-*•]|\d+\.)\s+/.test(cleaned) || cleaned.includes("\n- ") || cleaned.includes("\n* ");
+
+    if (isList) {
+        segments = cleaned
+            .split(/\r?\n/)
+            .map(line => line.replace(/^\s*(?:[-*•]|\d+\.)\s+/, "").trim())
+            .filter(line => line.length > 2);
+    } else {
+        // Treat as paragraph
+        const paragraph = cleaned.replace(/\s+/g, " ");
+        // Split by punctuation, but try to avoid splitting on "U.S.", "e.g." etc.
+        // We look for [.!?] followed by space and an uppercase letter.
+        segments = paragraph
+            .split(/(?<=[.!?])\s+(?=[A-Z])/)
+            .map(s => s.trim())
+            .filter(s => s.length > 15); // increased min length to avoid artifacts like "U.S"
+    }
+
+    // Filter to reasonably short sentences (under 25 words to be concise but complete)
+    const validSegments = segments.filter(s => s.split(" ").length < 25);
+    // If we filtered everything out, revert to original segments
+    const candidates = validSegments.length > 0 ? validSegments : segments;
+    const uniqueSegments = Array.from(new Set(candidates));
+
+    // Prioritize segments with numbers
+    const withNumbers = uniqueSegments.filter(s => /\d/.test(s));
+    const others = uniqueSegments.filter(s => !withNumbers.includes(s));
+
+    // Select up to 2 points max
+    const result: string[] = [];
+    result.push(...withNumbers.slice(0, 2));
+
+    if (result.length < 2) {
+        result.push(...others.slice(0, 2 - result.length));
+    }
+
+    // Default to at least one point if available
+    if (result.length === 0 && uniqueSegments.length > 0) {
+        result.push(uniqueSegments[0]);
+    }
+
+    // Final clean: remove trailing punctuation for bullet format
+    return result.map(s => s.replace(/[.,:;]+$/, ""));
 }
 
 /**
@@ -57,9 +100,9 @@ function extractSections(markdown: string): Section[] {
 
     function pushSection() {
         if (currentTitle && currentBody.trim()) {
-            const keyPoint = extractKeyPoint(currentBody);
-            if (keyPoint) {
-                sections.push({ title: currentTitle, keyPoint });
+            const keyPoints = extractKeyPoints(currentBody);
+            if (keyPoints.length > 0) {
+                sections.push({ title: currentTitle, keyPoints });
             }
         }
     }
@@ -107,7 +150,29 @@ function makeNodes(sections: Section[]): Node[] {
     return sections.map((section, i) => {
         const isFirst = i === 0;
         const isLast = i === sections.length - 1;
-        const label = `${section.title}\n${section.keyPoint}`;
+
+        // JSX Label for structured layout
+        const label = (
+            <div className="flex flex-col w-full h-full">
+                <div style={{
+                    fontWeight: 700,
+                    textAlign: "center",
+                    marginBottom: 8,
+                    paddingBottom: 6,
+                    borderBottom: isFirst || isLast ? "1px solid rgba(255,255,255,0.2)" : "1px solid var(--card-border, #333)"
+                }}>
+                    {section.title}
+                </div>
+                <div style={{ textAlign: "left", fontSize: 12, lineHeight: "1.4" }}>
+                    {section.keyPoints.map((pt, idx) => (
+                        <div key={idx} style={{ display: "flex", marginBottom: 4, alignItems: "flex-start" }}>
+                            <span style={{ marginRight: 6, opacity: 0.6, marginTop: 1 }}>•</span>
+                            <span>{pt}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
 
         return {
             id: `n-${i}`,
@@ -118,25 +183,25 @@ function makeNodes(sections: Section[]): Node[] {
             targetPosition: Position.Top,
             style: {
                 width: NODE_WIDTH,
-                minHeight: NODE_HEIGHT,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center" as const,
+                minHeight: NODE_HEIGHT, // Allow growth
+                height: "auto",
+                display: "flex", // Keep flex to control padding/layout
+                flexDirection: "column",
+                alignItems: "stretch", // full width children
+                justifyContent: "flex-start",
+                textAlign: "left" as const,
                 fontSize: 13,
-                lineHeight: "1.4",
-                fontWeight: isFirst || isLast ? 600 : 400,
-                borderRadius: 10,
-                padding: "10px 16px",
-                whiteSpace: "pre-line" as const,
+                fontWeight: 400,
+                borderRadius: 12,
+                padding: "12px 16px",
                 border: `1.5px solid ${isFirst || isLast ? "var(--primary, #FF444F)" : "var(--card-border, #2A2A2A)"}`,
                 background: isFirst || isLast
                     ? "var(--primary, #FF444F)"
                     : "var(--card, #1A1A1A)",
                 color: isFirst || isLast ? "#fff" : "var(--foreground, #EDEDED)",
                 boxShadow: isFirst || isLast
-                    ? "0 2px 12px rgba(255, 68, 79, 0.25)"
-                    : "0 1px 4px rgba(0,0,0,0.2)",
+                    ? "0 4px 14px rgba(255, 68, 79, 0.3)"
+                    : "0 2px 8px rgba(0,0,0,0.2)",
             },
         };
     });
