@@ -24,11 +24,14 @@ export default function PortalLayout({
     }
   }, [router]);
 
-  const navItems = [
+  const mainNavItems = [
     { label: "Trade", href: "/portal/user", exact: true },
     { label: "Coach", href: "/portal/user/chat" },
     { label: "Newsletter", href: "/portal/user/newsletter" },
     { label: "Podcast", href: "/portal/user/podcast" },
+  ];
+
+  const rightNavItems = [
     { label: "Profile", href: "/portal/user/profile" },
     { label: "Social Content", href: "/portal/manager" },
   ];
@@ -41,9 +44,25 @@ export default function PortalLayout({
             W<span className="gradient-text">In</span>TheChat
           </Link>
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            <PillNav items={navItems} />
+            <PillNav items={mainNavItems} />
           </div>
-          <div className="z-10">
+          <div className="z-10 flex items-center gap-4">
+            {rightNavItems.map((item) => {
+              const active = item.href === "/portal/user/profile"
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`text-[12px] font-medium tracking-wide transition-colors duration-200 ${active ? "text-white" : "text-white/40 hover:text-white/70"
+                    }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            <div className="ml-1 h-4 w-px bg-white/[0.08]" />
             <UserSwitcher />
           </div>
         </div>
