@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getPodcastHistory, type PodcastHistoryItem } from "@/lib/api";
-import { Calendar, Clock, Newspaper } from "lucide-react";
+import { Calendar, Clock, Newspaper, ListFilter } from "lucide-react";
 
 interface Props {
   userId: string;
@@ -31,130 +31,97 @@ export default function PodcastHistory({ userId, onSelectDate, selectedDate }: P
     fetchHistory();
   }, [userId]);
 
-  if (loading) {
-    return (
-      <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6">
-        <h3 className="mb-4 text-sm font-semibold text-[var(--foreground)]">
-          Podcast History
-        </h3>
-        <div className="flex items-center justify-center py-8">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error || history.length === 0) {
-    return (
-      <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6">
-        <h3 className="mb-4 text-sm font-semibold text-[var(--foreground)]">
-          Podcast History
-        </h3>
-        <p className="text-center text-sm text-[var(--text-muted)] py-8">
-          {error || "No podcast history yet"}
-        </p>
-      </div>
-    );
-  }
-
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    const isToday = date.toDateString() === today.toDateString();
-    const isYesterday = date.toDateString() === yesterday.toDateString();
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
 
-    if (isToday) return "Today";
-    if (isYesterday) return "Yesterday";
-
-    return date.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
-  const formatFullDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
+  if (loading) {
+    return (
+      <div className="flex h-full flex-col justify-center items-center rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-sm min-h-[300px]">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (error || history.length === 0) {
+    return (
+      <div className="flex h-full flex-col justify-center items-center rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-sm min-h-[300px]">
+        <p className="text-sm text-[var(--text-muted)]">{error || "No podcast history yet"}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-6 w-full overflow-hidden">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-[var(--foreground)]">
+    <div className="flex h-full flex-col rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between border-b border-[var(--card-border)] px-6 py-4">
+        <h3 className="text-sm font-bold text-[var(--foreground)]">
           Podcast History
         </h3>
-        <span className="text-xs text-[var(--text-muted)] flex-shrink-0">
-          {history.length} podcast{history.length !== 1 ? "s" : ""}
-        </span>
+        <div className="flex items-center gap-2 text-[var(--text-muted)] hover:text-[var(--foreground)] cursor-pointer transition-colors">
+          <ListFilter size={14} />
+        </div>
       </div>
 
-      <div className="space-y-2 overflow-y-auto max-h-[calc(100vh-300px)]">
+      <div className="flex-1 overflow-y-auto p-2 space-y-1 max-h-[400px]">
         {history.map((podcast) => {
           const isSelected = selectedDate === podcast.date;
           return (
             <button
               key={podcast.id}
               onClick={() => onSelectDate(podcast.date)}
-              className={`w-full rounded-lg border p-3 text-left transition hover:border-[var(--primary)]/40 ${
-                isSelected
-                  ? "border-[var(--primary)] bg-[var(--primary)]/5"
-                  : "border-[var(--card-border)] bg-[var(--background)]"
-              }`}
+              className={`group w-full rounded-lg p-3 text-left transition-all hover:bg-[var(--background-tertiary)] ${isSelected
+                  ? "bg-[var(--background-tertiary)] border-l-2 border-[var(--primary)]"
+                  : "border-l-2 border-transparent"
+                }`}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-[var(--text-muted)] group-hover:text-[var(--primary)] group-hover:border-[var(--primary)]/30 transition-colors">
+                  <div className="h-0 w-0 border-y-[5px] border-y-transparent border-l-[8px] border-l-current ml-0.5" />
+                </div>
+
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Calendar size={12} className="text-[var(--primary)] flex-shrink-0" />
-                    <span
-                      className={`text-xs font-semibold ${
-                        isSelected ? "text-[var(--primary)]" : "text-[var(--foreground)]"
-                      }`}
-                    >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-bold text-[var(--foreground)] truncate pr-2">
+                      Market Briefing
+                    </span>
+                    <span className="text-[10px] font-medium text-[var(--text-muted)] whitespace-nowrap">
                       {formatDate(podcast.date)}
                     </span>
                   </div>
-                  <p className="text-[10px] text-[var(--text-muted)] mb-2">
-                    {formatFullDate(podcast.date)}
+
+                  <p className="text-xs text-[var(--text-secondary)] line-clamp-1 mb-2">
+                    {podcast.event_count} sources analyzed &middot; {podcast.duration_estimate}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3 text-[10px] text-[var(--text-muted)]">
-                    <span className="flex items-center gap-1">
-                      <Newspaper size={10} />
-                      {podcast.event_count} sources
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={10} />
-                      {podcast.duration_estimate}
-                    </span>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {podcast.tickers.slice(0, 3).map((ticker) => (
+                      <span
+                        key={ticker}
+                        className="rounded px-1.5 py-0.5 text-[9px] font-bold bg-[var(--background)] border border-[var(--card-border)] text-[var(--text-muted)]"
+                      >
+                        {ticker}
+                      </span>
+                    ))}
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-1 max-w-[120px]">
-                  {podcast.tickers.slice(0, 3).map((ticker) => (
-                    <span
-                      key={ticker}
-                      className="rounded-md bg-[var(--background-tertiary)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--foreground)]"
-                    >
-                      {ticker}
-                    </span>
-                  ))}
-                  {podcast.tickers.length > 3 && (
-                    <span className="rounded-md bg-[var(--background-tertiary)] px-1.5 py-0.5 text-[9px] text-[var(--text-muted)]">
-                      +{podcast.tickers.length - 3}
-                    </span>
-                  )}
                 </div>
               </div>
             </button>
           );
         })}
+      </div>
+
+      <div className="border-t border-[var(--card-border)] p-4 bg-[var(--card)]">
+        <button className="flex w-full items-center justify-center gap-2 text-xs font-semibold text-[var(--text-muted)] transition hover:text-[var(--foreground)]">
+          View Full Archive <span className="text-[10px]">→</span>
+        </button>
       </div>
     </div>
   );

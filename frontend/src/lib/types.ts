@@ -131,3 +131,38 @@ export interface NewsEvent {
   retry_count?: number;
   validation_logs?: ValidationLog[];
 }
+
+export interface Chapter {
+  label: string;
+  estimated_pct: number;
+}
+
+export interface PodcastNewsArticle {
+  headline: string;
+  source: string;
+  summary: string;
+  datetime: number;
+  url: string;
+  ticker: string;
+  type: string;
+}
+
+export interface PodcastData {
+  id: string;
+  script: string;
+  date: string;
+  event_count: number;
+  duration_estimate: string;
+  tickers: string[];
+  news_data: PodcastNewsArticle[];
+  key_takeaways: string[];
+  chapters: Chapter[];
+  cached: boolean;
+}
+
+export interface PodcastProgress {
+  step: string;
+  pct: number;
+  result?: PodcastData;
+  error?: string;
+}
