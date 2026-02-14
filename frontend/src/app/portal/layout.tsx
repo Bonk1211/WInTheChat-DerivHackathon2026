@@ -39,7 +39,7 @@ export default function PortalLayout({
   return (
     <div className="min-h-screen">
       <nav className="glass sticky top-0 z-[var(--z-fixed)] border-b border-[var(--card-border)]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 relative">
+        <div className="mx-auto flex h-16 w-full items-center justify-between px-6 relative">
           <Link href="/" className="text-lg font-bold tracking-tight transition-colors hover:opacity-80 z-10">
             W<span className="gradient-text">In</span>TheChat
           </Link>
@@ -67,7 +67,7 @@ export default function PortalLayout({
           </div>
         </div>
       </nav>
-      <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>
+      <main className="mx-auto w-full px-6 py-6">{children}</main>
     </div>
   );
 }
