@@ -296,7 +296,7 @@ async def scalper_analysis(
     try:
         interval_map = {"1": "1m", "5": "5m", "15": "15m"}
         yf_interval = interval_map.get(resolution, "5m")
-        yf_period = "1d" if yf_interval in ("1m", "5m") else "5d"
+        yf_period = "5d"  # Fetch 5 days to ensure we get the latest available data
 
         tk = yf.Ticker(symbol)
         hist = tk.history(period=yf_period, interval=yf_interval)

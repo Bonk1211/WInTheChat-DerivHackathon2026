@@ -207,11 +207,11 @@ export default function ScalperChart({
       color: string;
       width: number;
     }[] = [
-      { key: "ema9", field: "ema_9", color: "#00FF88", width: 1 },
-      { key: "ema13", field: "ema_13", color: "#00CCFF", width: 1 },
-      { key: "ema21", field: "ema_21", color: "#FF9900", width: 1 },
-      { key: "ema50", field: "ema_50", color: "#FF4466", width: 1 },
-    ];
+        { key: "ema9", field: "ema_9", color: "#00FF88", width: 1 },
+        { key: "ema13", field: "ema_13", color: "#00CCFF", width: 1 },
+        { key: "ema21", field: "ema_21", color: "#FF9900", width: 1 },
+        { key: "ema50", field: "ema_50", color: "#FF4466", width: 1 },
+      ];
 
     for (const ema of emaConfigs) {
       if (!visibleIndicators[ema.key]) continue;
@@ -362,9 +362,16 @@ export default function ScalperChart({
   }, [livePrice]);
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full rounded-lg overflow-hidden border border-[var(--card-border)]"
-    />
+    <>
+      <style jsx>{`
+        div :global(a[href*="tradingview.com"]) {
+          display: none !important;
+        }
+      `}</style>
+      <div
+        ref={containerRef}
+        className="w-full rounded-lg overflow-hidden border border-[var(--card-border)]"
+      />
+    </>
   );
 }
