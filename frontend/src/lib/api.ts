@@ -356,6 +356,14 @@ export async function textToSpeechStream(
 }
 
 // LinkedIn
+export function getLinkedInStatus() {
+  return request<{ connected: boolean }>("/api/linkedin/status");
+}
+
+export function getLinkedInAuthUrl() {
+  return request<{ url: string }>("/api/linkedin/auth-url");
+}
+
 export function postToLinkedIn(content: string, imageUrl?: string) {
   return request<{ success: boolean; message: string }>("/api/linkedin/post", {
     method: "POST",

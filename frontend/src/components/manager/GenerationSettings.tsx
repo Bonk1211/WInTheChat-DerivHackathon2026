@@ -97,10 +97,10 @@ export default function GenerationSettings({
     const isGenerating = isGeneratingImage || isGeneratingVideo;
 
     return (
-        <div className="rounded-3xl bg-[var(--card)] shadow-neu-flat flex flex-col overflow-hidden">
+        <div className="rounded-xl bg-[var(--card)] border border-[var(--card-border)] flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="p-6 border-b border-transparent bg-[var(--card)] rounded-t-3xl">
-                <div className="p-1.5 rounded-2xl bg-[var(--background)] shadow-neu-pressed grid grid-cols-3 gap-1">
+            <div className="p-6 border-b border-[var(--card-border)] bg-[var(--card)] rounded-t-xl">
+                <div className="p-1.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] grid grid-cols-3 gap-1">
                     {[
                         { id: "caption", label: "Caption" },
                         { id: "poster", label: "Image" },
@@ -109,8 +109,8 @@ export default function GenerationSettings({
                         <button
                             key={mode.id}
                             onClick={() => setRepromptMode(mode.id as any)}
-                            className={`flex items-center justify-center py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${repromptMode === mode.id
-                                ? "bg-[var(--card)] shadow-neu-flat text-[var(--primary)]"
+                            className={`flex items-center justify-center py-2.5 rounded-lg text-xs font-bold transition-all duration-200 ${repromptMode === mode.id
+                                ? "bg-[var(--background-tertiary)] text-[var(--primary)]"
                                 : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                                 }`}
                         >
@@ -141,9 +141,9 @@ export default function GenerationSettings({
                                     <button
                                         key={ratio.value}
                                         onClick={() => setAspectRatio(ratio.value)}
-                                        className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all gap-1 ${aspectRatio === ratio.value
-                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
-                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                        className={`flex flex-col items-center justify-center p-2 rounded-lg transition-all gap-1 border ${aspectRatio === ratio.value
+                                            ? "bg-[var(--background)] border-[var(--primary)] text-[var(--primary)]"
+                                            : "bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-secondary)]"
                                             }`}
                                     >
                                         <span className="text-[10px] font-bold">{ratio.label}</span>
@@ -162,9 +162,9 @@ export default function GenerationSettings({
                                     <button
                                         key={style.name}
                                         onClick={() => setSelectedStyle(style.name)}
-                                        className={`px-4 py-3 rounded-xl text-left text-xs font-bold transition-all ${selectedStyle === style.name
-                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
-                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                        className={`px-4 py-3 rounded-lg text-left text-xs font-bold transition-all border ${selectedStyle === style.name
+                                            ? "bg-[var(--background)] border-[var(--primary)] text-[var(--primary)]"
+                                            : "bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-secondary)]"
                                             }`}
                                     >
                                         {style.name}
@@ -182,13 +182,13 @@ export default function GenerationSettings({
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
+                                    className="w-full p-4 pr-12 rounded-xl bg-[var(--background)] border border-[var(--card-border)] outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:border-[var(--primary)] transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder="Describe your image..."
                                 />
                                 <button
                                     onClick={onReprompt}
                                     disabled={actionLoading || isGenerating || !repromptText.trim()}
-                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="absolute bottom-3 right-3 p-2 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                                         <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -202,7 +202,7 @@ export default function GenerationSettings({
 
                 {repromptMode === "video" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <div className="flex items-center gap-3 p-4 rounded-2xl bg-purple-50 text-purple-700 text-xs font-bold shadow-neu-pressed">
+                        <div className="flex items-center gap-3 p-4 rounded-xl bg-purple-500/10 text-purple-400 text-xs font-bold border border-purple-500/20">
                             <span>Video generation takes ~1-2 minutes using Gemini Veo 3</span>
                         </div>
                         {/* Video Prompt */}
@@ -214,13 +214,13 @@ export default function GenerationSettings({
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
+                                    className="w-full p-4 pr-12 rounded-xl bg-[var(--background)] border border-[var(--card-border)] outline-none text-[var(--foreground)] font-medium text-sm min-h-[100px] resize-none focus:border-[var(--primary)] transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder="Describe your video..."
                                 />
                                 <button
                                     onClick={onReprompt}
                                     disabled={actionLoading || isGenerating || !repromptText.trim()}
-                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="absolute bottom-3 right-3 p-2 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                                         <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -248,9 +248,9 @@ export default function GenerationSettings({
                                     <button
                                         key={p.id}
                                         onClick={() => onPersonaChange(p.id)}
-                                        className={`relative p-4 rounded-2xl flex flex-col items-center gap-2 transition-all duration-200 ${persona === p.id
-                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)] ring-2 ring-[var(--primary)]/20"
-                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                        className={`relative p-4 rounded-xl flex flex-col items-center gap-2 transition-all duration-200 border ${persona === p.id
+                                            ? "bg-[var(--background)] border-[var(--primary)] text-[var(--primary)] ring-2 ring-[var(--primary)]/20"
+                                            : "bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-secondary)]"
                                             }`}
                                     >
                                         <span className="text-sm font-bold text-center">{p.label}</span>
@@ -270,7 +270,7 @@ export default function GenerationSettings({
                                 <textarea
                                     value={draft.content}
                                     onChange={(e) => onContentChange(e.target.value)}
-                                    className="w-full p-4 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[140px] resize-y focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
+                                    className="w-full p-4 rounded-xl bg-[var(--background)] border border-[var(--card-border)] outline-none text-[var(--foreground)] font-medium text-sm min-h-[140px] resize-y focus:border-[var(--primary)] transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder="Start writing..."
                                 />
                             </div>
@@ -285,9 +285,9 @@ export default function GenerationSettings({
                                     <button
                                         key={chip}
                                         onClick={() => setRepromptText(chip)}
-                                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${repromptText === chip
-                                            ? "bg-[var(--background)] shadow-neu-pressed text-[var(--primary)]"
-                                            : "bg-[var(--background)] shadow-neu-flat hover:shadow-neu-hover text-[var(--text-secondary)]"
+                                        className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${repromptText === chip
+                                            ? "bg-[var(--background)] border-[var(--primary)] text-[var(--primary)]"
+                                            : "bg-[var(--background)] border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-secondary)]"
                                             }`}
                                     >
                                         {chip}
@@ -301,13 +301,13 @@ export default function GenerationSettings({
                                 <textarea
                                     value={repromptText}
                                     onChange={(e) => setRepromptText(e.target.value)}
-                                    className="w-full p-4 pr-12 rounded-2xl bg-[var(--background)] shadow-neu-pressed border-none outline-none text-[var(--foreground)] font-medium text-sm min-h-[80px] resize-none focus:ring-2 focus:ring-[var(--primary)]/20 transition-all placeholder:text-[var(--text-muted)]"
+                                    className="w-full p-4 pr-12 rounded-xl bg-[var(--background)] border border-[var(--card-border)] outline-none text-[var(--foreground)] font-medium text-sm min-h-[80px] resize-none focus:border-[var(--primary)] transition-all placeholder:text-[var(--text-muted)]"
                                     placeholder={noDraft ? "What should this post be about?" : "Tell AI how to improve this post..."}
                                 />
                                 <button
                                     onClick={noDraft ? onGenerateCaption : onReprompt}
                                     disabled={actionLoading || isGenerating || !repromptText.trim()}
-                                    className="absolute bottom-3 right-3 p-2 rounded-xl bg-[var(--primary)] text-white shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    className="absolute bottom-3 right-3 p-2 rounded-lg bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                                         <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -326,7 +326,7 @@ export default function GenerationSettings({
             {
                 (isGeneratingImage || isGeneratingVideo) && (
                     <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--background)]/80 backdrop-blur-sm">
-                        <div className="flex flex-col items-center gap-6 p-8 rounded-3xl bg-[var(--card)] shadow-neu-flat">
+                        <div className="flex flex-col items-center gap-6 p-8 rounded-xl bg-[var(--card)] border border-[var(--card-border)]">
                             <div className="relative h-16 w-16">
                                 <div className="absolute inset-0 rounded-full border-4 border-[var(--primary)]/20" />
                                 <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[var(--primary)] animate-spin" />

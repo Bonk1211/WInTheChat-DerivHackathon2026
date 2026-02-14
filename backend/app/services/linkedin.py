@@ -6,7 +6,6 @@ import httpx
 
 LINKEDIN_CLIENT_ID = os.getenv("LINKEDIN_CLIENT_ID", "")
 LINKEDIN_CLIENT_SECRET = os.getenv("LINKEDIN_CLIENT_SECRET", "")
-LINKEDIN_ACCESS_TOKEN = os.getenv("LINKEDIN_ACCESS_TOKEN", "")
 LINKEDIN_REDIRECT_URI = os.getenv(
     "LINKEDIN_REDIRECT_URI", "http://localhost:8000/api/linkedin/callback"
 )
@@ -15,13 +14,27 @@ LINKEDIN_API = "https://api.linkedin.com"
 LINKEDIN_OAUTH = "https://www.linkedin.com/oauth/v2"
 API_VERSION = "202601"
 
+# In-memory token (initialised from env, updated after OAuth callback)
+_access_token: str = os.getenv("LINKEDIN_ACCESS_TOKEN", "")
+
+
+def has_token() -> bool:
+    """Return True if an access token is available."""
+    return bool(_access_token)
+
+
+def set_access_token(token: str) -> None:
+    """Store a new access token in memory (survives until server restart)."""
+    global _access_token
+    _access_token = token
+
 
 class LinkedInError(Exception):
     """Raised when a LinkedIn API call fails."""
 
 
 def _headers(token: str | None = None) -> dict:
-    t = token or LINKEDIN_ACCESS_TOKEN
+    t = token or _access_token
     if not t:
         raise LinkedInError("No LinkedIn access token configured. Run the OAuth flow first.")
     return {

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from backend.app.services.linkedin import (
@@ -7,10 +7,31 @@ from backend.app.services.linkedin import (
     exchange_code,
     share_text_post,
     share_image_post,
+    has_token,
+    set_access_token,
     LinkedInError,
 )
 
 router = APIRouter(tags=["linkedin"])
+
+
+# ── Status ───────────────────────────────────────────────────────────────────
+
+
+@router.get("/linkedin/status")
+async def linkedin_status():
+    """Check whether a LinkedIn access token is available."""
+    return {"connected": has_token()}
+
+
+@router.get("/linkedin/auth-url")
+async def linkedin_auth_url():
+    """Return the LinkedIn OAuth authorization URL as JSON."""
+    try:
+        url = get_auth_url()
+        return {"url": url}
+    except LinkedInError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ── OAuth routes (one-time setup) ───────────────────────────────────────────
@@ -26,30 +47,26 @@ async def linkedin_auth():
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/linkedin/callback", response_class=HTMLResponse)
+@router.get("/linkedin/callback")
 async def linkedin_callback(code: str | None = None, error: str | None = None):
-    """Handle LinkedIn OAuth callback — display the access token for the user to copy."""
+    """Handle LinkedIn OAuth callback — store token and redirect to frontend."""
+    frontend_url = "/portal/manager"
+
     if error:
-        return HTMLResponse(f"<h2>LinkedIn OAuth Error</h2><p>{error}</p>", status_code=400)
+        return RedirectResponse(f"{frontend_url}?linkedin=error&message={error}")
     if not code:
-        return HTMLResponse("<h2>Missing authorization code</h2>", status_code=400)
+        return RedirectResponse(f"{frontend_url}?linkedin=error&message=missing_code")
 
     try:
         token_data = await exchange_code(code)
     except LinkedInError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        return RedirectResponse(f"{frontend_url}?linkedin=error&message={str(e)}")
 
     access_token = token_data.get("access_token", "")
-    expires_in = token_data.get("expires_in", "unknown")
+    if access_token:
+        set_access_token(access_token)
 
-    return HTMLResponse(f"""
-    <html><body style="font-family:sans-serif;max-width:600px;margin:2rem auto;padding:1rem;">
-    <h2>LinkedIn Connected!</h2>
-    <p>Copy the token below and add it to your <code>.env</code> file:</p>
-    <pre style="background:#f0f0f0;padding:1rem;word-break:break-all;border-radius:8px;">LINKEDIN_ACCESS_TOKEN={access_token}</pre>
-    <p style="color:#666;">Expires in {expires_in} seconds (~60 days). Then restart your backend.</p>
-    </body></html>
-    """)
+    return RedirectResponse(f"{frontend_url}?linkedin=connected")
 
 
 # ── Posting route ────────────────────────────────────────────────────────────
