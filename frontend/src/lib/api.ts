@@ -5,6 +5,7 @@ import type { NewsEvent, PodcastData, PodcastProgress as PodcastProgressType } f
 // Re-export specific types if needed by consumers of api.ts
 export type PodcastResult = PodcastData;
 export type PodcastProgress = PodcastProgressType;
+export type { PodcastData };
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -498,22 +499,19 @@ export async function generateDailyPodcast(
   return res.json() as Promise<PodcastResult>;
 }
 
-export function getDailyPodcast(userId: string, date?: string) {
-  const params = new URLSearchParams({ user_id: userId });
+export function getDailyPodcast(userId: string, date?: string, podcastId?: string) {
+  const params = new URLSearchParams();
+  if (userId) params.set("user_id", userId);
   if (date) params.set("date", date);
-  return request<{
-    id: string;
-    script: string;
-    date: string;
-    event_count: number;
-    duration_estimate: string;
-    tickers: string[];
-  }>(`/api/podcast/daily?${params}`);
+  if (podcastId) params.set("podcast_id", podcastId);
+  return request<PodcastResult>(`/api/podcast/daily?${params}`);
 }
 
-export async function getDailyPodcastAudio(userId: string, date?: string): Promise<Blob> {
-  const params = new URLSearchParams({ user_id: userId });
+export async function getDailyPodcastAudio(userId: string, date?: string, podcastId?: string): Promise<Blob> {
+  const params = new URLSearchParams();
+  if (userId) params.set("user_id", userId);
   if (date) params.set("date", date);
+  if (podcastId) params.set("podcast_id", podcastId);
   const res = await fetch(`/api/podcast/daily/audio?${params}`);
   if (!res.ok) {
     const error = await res.text();
@@ -531,16 +529,17 @@ export interface PodcastHistoryItem {
   created_at: string;
 }
 
-export function getPodcastHistory(userId: string, limit = 30) {
-  const params = new URLSearchParams({ user_id: userId, limit: limit.toString() });
+export function getPodcastHistory(userId?: string, limit = 30) {
+  const params = new URLSearchParams({ limit: limit.toString() });
+  if (userId) params.set("user_id", userId);
   return request<{ podcasts: PodcastHistoryItem[]; count: number }>(
     `/api/podcast/history?${params}`
   );
 }
 
-export function getDailyPodcastByDate(userId: string, date: string) {
-  const params = new URLSearchParams({ user_id: userId, date });
-  return request<PodcastResult>(`/api/podcast/daily?${params}`);
+// Helper to get daily podcast by date
+export async function getDailyPodcastByDate(userId: string, date: string, podcastId?: string) {
+  return getDailyPodcast(userId, date, podcastId);
 }
 
 export function updateFavorites(

@@ -161,13 +161,13 @@ async def generate_podcast_stream(body: PodcastGenerateRequest):
 
 @router.get("/podcast/history")
 async def get_podcast_history(
-    user_id: str = Query(..., description="User ID"),
+    user_id: str | None = Query(None, description="User ID (optional)"),
     limit: int = Query(30, description="Maximum number of podcasts to return"),
 ):
-    """Get podcast history for a user.
+    """Get podcast history.
 
     Returns list of all past podcasts, ordered by date descending (newest first).
-    Each entry includes date, tickers, event_count, duration, but NOT the full script or audio.
+    If user_id is provided, filters by that user. Otherwise returns all podcasts.
     """
     from backend.app.services.supabase_client import get_supabase
     
@@ -183,14 +183,17 @@ async def get_podcast_history(
 
     try:
         sb = get_supabase()
-        resp = (
+        query = (
             sb.table("daily_podcasts")
             .select("id, podcast_date, tickers, event_count, duration_estimate, created_at")
-            .eq("user_id", actual_user_id)
             .order("podcast_date", desc=True)
             .limit(limit)
-            .execute()
         )
+
+        if actual_user_id:
+            query = query.eq("user_id", actual_user_id)
+            
+        resp = query.execute()
         
         podcasts = []
         for row in resp.data or []:
@@ -211,29 +214,35 @@ async def get_podcast_history(
 
 @router.get("/podcast/daily")
 async def get_daily_podcast(
-    user_id: str = Query(..., description="User ID"),
+    user_id: str | None = Query(None, description="User ID"),
     date: str | None = Query(None, description="Date in YYYY-MM-DD format (defaults to today)"),
+    podcast_id: str | None = Query(None, description="Specific podcast ID to fetch"),
 ):
-    """Get podcast metadata for a specific date (defaults to today).
+    """Get podcast metadata.
 
-    Returns script, tickers, event_count, duration — without audio data.
-    Returns 404 if no podcast exists for that date.
+    Can fetch by:
+    1. podcast_id (returns specific podcast)
+    2. user_id + date (returns that user's podcast for that date)
     """
     from backend.app.services.podcast import load_podcast_from_supabase
+    
     actual_user_id = user_id
-    try:
-        if user_id == "demo-user":
+    if user_id == "demo-user":
+        try:
             from backend.app.services.supabase_client import get_supabase
             sb = get_supabase()
             user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
             if user_resp.data:
                 actual_user_id = user_resp.data["id"]
-    except Exception:
-        pass
+        except Exception:
+            pass
 
-    cached = await load_podcast_from_supabase(actual_user_id, date)
+    if not podcast_id and not actual_user_id:
+        raise HTTPException(status_code=400, detail="Must provide either podcast_id or user_id")
+
+    cached = await load_podcast_from_supabase(user_id=actual_user_id, date=date, podcast_id=podcast_id)
     if not cached:
-        raise HTTPException(status_code=404, detail="No podcast found for this date")
+        raise HTTPException(status_code=404, detail="No podcast found")
 
     news_data_raw = cached.get("news_data", "[]")
     news_data = json.loads(news_data_raw) if isinstance(news_data_raw, str) else news_data_raw
@@ -301,27 +310,29 @@ async def clear_podcast_cache(
 
 @router.get("/podcast/daily/audio")
 async def get_podcast_audio(
-    user_id: str = Query(..., description="User ID"),
+    user_id: str | None = Query(None, description="User ID"),
     date: str | None = Query(None, description="Date in YYYY-MM-DD format (defaults to today)"),
+    podcast_id: str | None = Query(None, description="Specific podcast ID to fetch"),
 ):
     """Stream the podcast audio as a WAV file.
 
-    Tries Supabase first, then falls back to in-memory cache
-    (useful when Supabase save failed due to schema issues).
+    Tries Supabase first via ID or user+date, then falls back to in-memory cache.
     """
     from backend.app.services.podcast import load_podcast_from_supabase, get_cached_audio
+    
     actual_user_id = user_id
-    try:
-        if user_id == "demo-user":
+    if user_id == "demo-user":
+        try:
             from backend.app.services.supabase_client import get_supabase
             sb = get_supabase()
             user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
             if user_resp.data:
                 actual_user_id = user_resp.data["id"]
-    except Exception:
-        pass
+        except Exception:
+            pass
 
-    cached = await load_podcast_from_supabase(actual_user_id, date)
+    # Try Supabase first (by ID or user+date)
+    cached = await load_podcast_from_supabase(user_id=actual_user_id, date=date, podcast_id=podcast_id)
     if cached:
         audio_b64 = cached.get("audio_base64")
         if audio_b64:
@@ -335,12 +346,14 @@ async def get_podcast_audio(
             except Exception:
                 pass
 
-    mem_audio = get_cached_audio(actual_user_id, date)
-    if mem_audio:
-        return StreamingResponse(
-            io.BytesIO(mem_audio),
-            media_type="audio/wav",
-            headers={"Content-Disposition": "inline; filename=podcast.wav"},
-        )
+    # Fallback to memory cache (only works for current user/session)
+    if actual_user_id:
+        mem_audio = get_cached_audio(actual_user_id, date)
+        if mem_audio:
+            return StreamingResponse(
+                io.BytesIO(mem_audio),
+                media_type="audio/wav",
+                headers={"Content-Disposition": "inline; filename=podcast.wav"},
+            )
 
-    raise HTTPException(status_code=404, detail="No podcast found for this date")
+    raise HTTPException(status_code=404, detail="No podcast found")

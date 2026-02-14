@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getPodcastHistory, type PodcastHistoryItem } from "@/lib/api";
 import { Calendar, Clock, Newspaper, ListFilter } from "lucide-react";
 
 interface Props {
-  userId: string;
-  onSelectDate: (date: string) => void;
+  userId?: string;
+  onSelectPodcast: (podcastId: string, date: string) => void;
+  onGenerateNew: () => void;
+  selectedPodcastId?: string | null;
   selectedDate?: string | null;
 }
 
-export default function PodcastHistory({ userId, onSelectDate, selectedDate }: Props) {
+export default function PodcastHistory({ userId, onSelectPodcast, onGenerateNew, selectedPodcastId, selectedDate }: Props) {
   const [history, setHistory] = useState<PodcastHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasAutoSelectedRef = useRef(false);
 
+  // Effect 1: Fetch History (ONLY when userId changes)
   useEffect(() => {
     const fetchHistory = async () => {
       try {
         setLoading(true);
+        // If userId is undefined, it fetches all history (global)
         const result = await getPodcastHistory(userId, 30);
         setHistory(result.podcasts);
       } catch (e) {
@@ -30,6 +35,20 @@ export default function PodcastHistory({ userId, onSelectDate, selectedDate }: P
 
     fetchHistory();
   }, [userId]);
+
+  // Effect 2: Auto-select first podcast (Run when history updates or selection changes)
+  // But we only want to do this ONCE per history load if nothing is selected.
+  // We use a ref to track if we've auto-selected for the current history.
+  useEffect(() => {
+    if (history.length > 0 && !selectedPodcastId && !hasAutoSelectedRef.current) {
+      const first = history[0];
+      // Use a timeout to avoid strict mode double-invocation issues or render-cycle clashes
+      setTimeout(() => {
+        onSelectPodcast(first.id, first.date);
+      }, 0);
+      hasAutoSelectedRef.current = true;
+    }
+  }, [history, selectedPodcastId, onSelectPodcast]);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -65,21 +84,24 @@ export default function PodcastHistory({ userId, onSelectDate, selectedDate }: P
         <h3 className="text-sm font-bold text-[var(--foreground)]">
           Podcast History
         </h3>
-        <div className="flex items-center gap-2 text-[var(--text-muted)] hover:text-[var(--foreground)] cursor-pointer transition-colors">
-          <ListFilter size={14} />
-        </div>
+        <button
+          onClick={onGenerateNew}
+          className="flex items-center gap-1.5 px-2 py-1 rounded bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary)]/90 transition-colors"
+        >
+          <span>+</span>
+          <span>New</span>
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-1 max-h-[400px]">
         {history.map((podcast) => {
-          const isSelected = selectedDate === podcast.date;
           return (
             <button
               key={podcast.id}
-              onClick={() => onSelectDate(podcast.date)}
-              className={`group w-full rounded-lg p-3 text-left transition-all hover:bg-[var(--background-tertiary)] ${isSelected
-                  ? "bg-[var(--background-tertiary)] border-l-2 border-[var(--primary)]"
-                  : "border-l-2 border-transparent"
+              onClick={() => onSelectPodcast(podcast.id, podcast.date)}
+              className={`group w-full rounded-lg p-3 text-left transition-all hover:bg-[var(--background-tertiary)] ${selectedPodcastId === podcast.id || selectedDate === podcast.date
+                ? "bg-[var(--background-tertiary)] border-l-2 border-[var(--primary)]"
+                : "border-l-2 border-transparent"
                 }`}
             >
               <div className="flex items-start gap-4">
