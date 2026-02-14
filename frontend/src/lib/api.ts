@@ -361,6 +361,7 @@ export function postToLinkedIn(content: string, imageUrl?: string) {
     method: "POST",
     body: JSON.stringify({ content, image_url: imageUrl }),
   });
+}
 // Finnhub quotes + candles
 export interface StockQuote {
   ticker: string;
