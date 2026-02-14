@@ -55,23 +55,85 @@ export function updateContentDraft(id: string, data: { status?: string; reprompt
   });
 }
 
-// Chat
-export function sendChatMessage(userId: string, message: string) {
-  return request<{ reply: string }>("/api/chat", {
-    method: "POST",
-    body: JSON.stringify({ user_id: userId, message }),
-  });
-}
-
-// Test Chat (LLM + MCP tools + Mem0 memory)
-export function sendTestChat(messages: { role: string; content: string }[], userId?: string) {
+// Chat (LLM + MCP tools + Mem0 memory)
+export function sendChatMessage(
+  messages: { role: string; content: string }[],
+  userId?: string
+) {
   return request<{
     reply: string;
     tool_calls: { name: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[];
-  }>("/api/test-chat", {
+  }>("/api/chat", {
     method: "POST",
     body: JSON.stringify({ messages, user_id: userId || "demo-user" }),
   });
+}
+
+// Chat streaming (SSE)
+export interface StreamCallbacks {
+  onPhase?: (phase: string) => void;
+  onToolCalls?: (toolCalls: { name: string; arguments: Record<string, unknown>; result: Record<string, unknown> }[]) => void;
+  onContent?: (chunk: string) => void;
+  onDone?: () => void;
+  onError?: (error: Error) => void;
+}
+
+export async function sendChatMessageStream(
+  messages: { role: string; content: string }[],
+  userId: string | undefined,
+  callbacks: StreamCallbacks,
+) {
+  const res = await fetch(`${BASE_URL}/api/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    },
+    body: JSON.stringify({ messages, user_id: userId || "demo-user" }),
+  });
+
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+
+    // Parse SSE lines
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || ""; // keep incomplete line in buffer
+
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      try {
+        const event = JSON.parse(line.slice(6));
+        switch (event.type) {
+          case "phase":
+            callbacks.onPhase?.(event.data);
+            break;
+          case "tool_calls":
+            callbacks.onToolCalls?.(event.data);
+            break;
+          case "content":
+            callbacks.onContent?.(event.data);
+            break;
+          case "done":
+            callbacks.onDone?.();
+            break;
+        }
+      } catch {
+        // Ignore malformed SSE lines
+      }
+    }
+  }
 }
 // Caption Generation
 export function generateCaption(data: { prompt: string; persona?: string; platform?: string; ticker?: string }) {
@@ -299,6 +361,191 @@ export function postToLinkedIn(content: string, imageUrl?: string) {
     method: "POST",
     body: JSON.stringify({ content, image_url: imageUrl }),
   });
+// Finnhub quotes + candles
+export interface StockQuote {
+  ticker: string;
+  current_price: number;
+  change: number;
+  change_pct: number;
+  high: number;
+  low: number;
+  open: number;
+  previous_close: number;
+  timestamp: number;
+}
+
+export async function getStockQuotes(tickers: string[]): Promise<{ quotes: StockQuote[] }> {
+  const res = await fetch(`/api/finnhub/quotes?tickers=${tickers.join(",")}`);
+  if (!res.ok) throw new Error(`Quotes fetch failed: ${res.status}`);
+  return res.json();
+}
+
+export interface Candle {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
+export async function getStockCandles(
+  ticker: string,
+  resolution: string = "5",
+  count: number = 78,
+): Promise<{ ticker: string; resolution: string; candles: Candle[] }> {
+  const params = new URLSearchParams({ ticker, resolution, count: String(count) });
+  const res = await fetch(`/api/finnhub/candles?${params}`);
+  if (!res.ok) throw new Error(`Candles fetch failed: ${res.status}`);
+  return res.json();
+}
+
+// Market Fear & Greed
+export interface FearGreedData {
+  score: number;
+  rating: string;
+  previous_close: number;
+  one_week_ago: number;
+  one_month_ago: number;
+  timestamp: number;
+}
+
+export async function getFearAndGreed(): Promise<FearGreedData> {
+  const res = await fetch("/api/market/fear-greed");
+  if (!res.ok) throw new Error(`Fear & Greed fetch failed: ${res.status}`);
+  return res.json();
+}
+
+// Podcast — uses explicit Next.js API routes for long timeout support
+
+export interface PodcastResult {
+  id: string;
+  script: string;
+  date: string;
+  event_count: number;
+  duration_estimate: string;
+  tickers: string[];
+  news_data: { headline: string; source: string; summary: string; datetime: number; url: string; ticker: string; type: string }[];
+  key_takeaways: string[];
+  chapters: { label: string; estimated_pct: number }[];
+  cached: boolean;
+}
+
+export interface PodcastProgress {
+  step: string;
+  pct: number;
+  result?: PodcastResult;
+  error?: string;
+}
+
+/**
+ * Generate a daily podcast with real-time progress via SSE.
+ * Calls `onProgress` for each step, then returns the final result.
+ */
+export async function generateDailyPodcast(
+  userId: string,
+  tickers?: string[],
+  voice?: string,
+  onProgress?: (progress: PodcastProgress) => void,
+): Promise<PodcastResult> {
+  const res = await fetch("/api/podcast/generate", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: onProgress ? "text/event-stream" : "application/json",
+    },
+    body: JSON.stringify({ user_id: userId, tickers, voice }),
+  });
+
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+
+  // SSE streaming path
+  if (onProgress && res.headers.get("content-type")?.includes("text/event-stream")) {
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("No response body");
+
+    const decoder = new TextDecoder();
+    let finalResult: PodcastResult | null = null;
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || ""; // keep incomplete line in buffer
+
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          try {
+            const payload = JSON.parse(line.slice(6)) as PodcastProgress;
+            onProgress(payload);
+            if (payload.result) finalResult = payload.result;
+            if (payload.error) throw new Error(payload.error);
+          } catch (e) {
+            if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
+              throw e;
+            }
+          }
+        }
+      }
+    }
+
+    if (!finalResult) throw new Error("Stream ended without result");
+    return finalResult;
+  }
+
+  // Non-streaming fallback
+  return res.json() as Promise<PodcastResult>;
+}
+
+export function getDailyPodcast(userId: string, date?: string) {
+  const params = new URLSearchParams({ user_id: userId });
+  if (date) params.set("date", date);
+  return request<{
+    id: string;
+    script: string;
+    date: string;
+    event_count: number;
+    duration_estimate: string;
+    tickers: string[];
+  }>(`/api/podcast/daily?${params}`);
+}
+
+export async function getDailyPodcastAudio(userId: string, date?: string): Promise<Blob> {
+  const params = new URLSearchParams({ user_id: userId });
+  if (date) params.set("date", date);
+  const res = await fetch(`/api/podcast/daily/audio?${params}`);
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`API error ${res.status}: ${error}`);
+  }
+  return res.blob();
+}
+
+export interface PodcastHistoryItem {
+  id: string;
+  date: string;
+  tickers: string[];
+  event_count: number;
+  duration_estimate: string;
+  created_at: string;
+}
+
+export function getPodcastHistory(userId: string, limit = 30) {
+  const params = new URLSearchParams({ user_id: userId, limit: limit.toString() });
+  return request<{ podcasts: PodcastHistoryItem[]; count: number }>(
+    `/api/podcast/history?${params}`
+  );
+}
+
+export function getDailyPodcastByDate(userId: string, date: string) {
+  const params = new URLSearchParams({ user_id: userId, date });
+  return request<PodcastResult>(`/api/podcast/daily?${params}`);
 }
 
 export function updateFavorites(

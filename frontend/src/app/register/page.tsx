@@ -59,7 +59,7 @@ export default function RegisterPage() {
 
       addKnownAccount(data.user);
 
-      router.push("/portal/user");
+      router.push("/onboarding");
     } catch {
       setErrors({ general: "Unable to connect. Please try again." });
     } finally {

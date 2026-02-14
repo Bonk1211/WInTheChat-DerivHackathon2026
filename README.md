@@ -174,7 +174,33 @@ Cross-session intelligence via Mem0:
 - **Semantic Search**: Retrieve relevant past conversations automatically
 - **Memory Management**: View, search, and delete stored memories
 
----
+### 6. Auto-Generated Market Podcast
+> 
+> Start your day with a personalized audio briefing:
+> 
+> - **Daily Script Generation**: Uses Gemini to synthesize overnight market news into a concise script
+> - **Neural TTS**: High-quality voice generation using Gemini audio capabilities
+> - **Personalized Feed**: Content tailored to your watchlist and portfolio
+> - **On-Demand Playback**: Stream via the dashboard or download for your commute
+> 
+> ### 7. Interactive Visualizations
+> 
+> Understanding complex AI reasoning:
+> 
+> - **React Flow Integration**: Visualizes the AI's thought process as an interactive node graph
+> - **Chat Summaries**: Automatically condenses long conversations into visual flowcharts
+> - **Traceability**: See how the AI connected data points to reach its conclusion
+> 
+> ### 8. Intelligent Onboarding & Risk Profiling
+> 
+> ML-powered user classification:
+> 
+> - **XGBoost Classifier**: Custom-trained model (`trading_suitability_model_v2.pkl`) determines risk tier
+> - **Suitability Assessment**: Classifies users as Conservative, Balanced, or Aggressive
+> - **16-Point Analysis**: Factors include net worth ratio, trading intensity, experience, and horizon
+> - **Regulatory Compliance**: Ensures users are matched with appropriate products
+> 
+> ---
 
 ## 🛠️ Technology Stack
 
