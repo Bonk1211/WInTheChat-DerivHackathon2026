@@ -3,6 +3,8 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import ScalperMetricsPanel from "@/components/scalper/ScalperMetricsPanel";
+import ScalperScenarios from "@/components/scalper/ScalperScenarios";
+import InvestorDashboard from "@/components/investor/InvestorDashboard";
 
 /* SSR-unsafe (canvas), so dynamic import with no SSR */
 const ScalperChart = dynamic(
@@ -509,6 +511,24 @@ export default function ScalperTestPage() {
             ))}
           </div>
         </details>
+
+        {/* --- AI Scenario Recommendations (Scalper) --- */}
+        {data && (
+          <ScalperScenarios
+            candles={data.candles}
+            overlays={data.overlays}
+            signal={data.signal}
+            patterns={data.patterns}
+            ticker={data.ticker}
+          />
+        )}
+
+        {/* ================================================================= */}
+        {/* Long-Term Investor Section                                        */}
+        {/* ================================================================= */}
+        <div className="border-t border-[var(--card-border)] pt-8 mt-4">
+          <InvestorDashboard ticker={ticker} />
+        </div>
       </main>
     </div>
   );
