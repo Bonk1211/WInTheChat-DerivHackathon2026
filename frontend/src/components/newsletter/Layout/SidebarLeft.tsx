@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 
-export default function SidebarLeft() {
-    const [activeSector, setActiveSector] = useState("All Sectors");
+interface SidebarLeftProps {
+    onSectorChange?: (sector: string) => void;
+    activeSector?: string;
+}
+
+export default function SidebarLeft({ onSectorChange, activeSector: propActiveSector }: SidebarLeftProps) {
+    const [activeSector, setActiveSector] = useState(propActiveSector || "All Sectors");
+
+    const handleSectorClick = (sectorId: string, sectorLabel: string) => {
+        setActiveSector(sectorLabel);
+        onSectorChange?.(sectorId);
+    };
 
     const iconClasses = "w-3.5 h-3.5 fill-current";
 
@@ -65,10 +75,10 @@ export default function SidebarLeft() {
                         {sectors.map((sector) => (
                             <button
                                 key={sector.id}
-                                onClick={() => setActiveSector(sector.label)}
+                                onClick={() => handleSectorClick(sector.id, sector.label)}
                                 className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${activeSector === sector.label
-                                        ? "bg-[var(--primary)] text-white shadow-lg shadow-red-500/20"
-                                        : "text-[var(--text-secondary)] hover:bg-white/[0.03] hover:text-white"
+                                    ? "bg-[var(--primary)] text-white shadow-lg shadow-red-500/20"
+                                    : "text-[var(--text-secondary)] hover:bg-white/[0.03] hover:text-white"
                                     }`}
                             >
                                 <div className={`flex h-5 w-5 items-center justify-center opacity-70 ${activeSector === sector.label ? "opacity-100" : ""}`}>

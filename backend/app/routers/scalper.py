@@ -21,7 +21,7 @@ FINNHUB_BASE = "https://finnhub.io/api/v1"
 # Price simulation — in-memory offset per ticker
 # ---------------------------------------------------------------------------
 _sim_offset: dict[str, float] = {}          # ticker -> cumulative $ offset
-_SIM_STEP_PCT = 0.10                         # default 10% step
+_SIM_STEP_PCT = 0.05                         # default 5% step
 
 
 # ---------------------------------------------------------------------------
