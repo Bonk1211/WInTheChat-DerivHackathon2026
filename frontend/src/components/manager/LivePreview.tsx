@@ -83,15 +83,15 @@ export default function LivePreview({
     }
 
     return (
-        <div className="rounded-3xl bg-[var(--card)] shadow-neu-flat h-full flex flex-col overflow-hidden min-h-[600px]">
+        <div className="rounded-xl bg-[var(--card)] border border-[var(--card-border)] h-full flex flex-col overflow-hidden min-h-[600px]">
             {/* Header */}
-            <div className="p-6 border-b border-transparent bg-[var(--card)] rounded-t-3xl flex items-center justify-between">
+            <div className="p-6 border-b border-[var(--card-border)] bg-[var(--card)] rounded-t-xl flex items-center justify-between">
                 {/* Platform Toggle (Left) */}
-                <div className="flex bg-[var(--background)] rounded-2xl p-1 shadow-neu-pressed">
+                <div className="flex bg-[var(--background)] rounded-xl p-1 border border-[var(--card-border)]">
                     <button
                         onClick={() => setPreviewPlatform("twitter")}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${previewPlatform === "twitter"
-                            ? "bg-[var(--card)] shadow-neu-flat text-[var(--foreground)]"
+                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 ${previewPlatform === "twitter"
+                            ? "bg-[var(--background-tertiary)] text-[var(--foreground)]"
                             : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                             }`}
                     >
@@ -100,8 +100,8 @@ export default function LivePreview({
                     </button>
                     <button
                         onClick={() => setPreviewPlatform("linkedin")}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${previewPlatform === "linkedin"
-                            ? "bg-[var(--card)] shadow-neu-flat text-[var(--foreground)]"
+                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 ${previewPlatform === "linkedin"
+                            ? "bg-[var(--background-tertiary)] text-[var(--foreground)]"
                             : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
                             }`}
                     >
@@ -114,7 +114,7 @@ export default function LivePreview({
                 <button
                     onClick={handlePost}
                     disabled={isPosting}
-                    className="flex items-center gap-2 px-6 py-2 rounded-xl bg-[var(--background)] text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider shadow-neu-flat hover:shadow-neu-hover active:shadow-neu-pressed transition-all duration-200 hover:text-[var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 px-6 py-2 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-[var(--text-secondary)] font-bold text-xs uppercase tracking-wider hover:border-[var(--primary)] transition-all duration-200 hover:text-[var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     {isPosting ? (
                         <span>Posting...</span>
@@ -137,7 +137,7 @@ export default function LivePreview({
 
             {/* Preview Content */}
             <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center min-h-0 scrollbar-thin scrollbar-thumb-[var(--card-border)] scrollbar-track-transparent">
-                <div className="w-full max-w-[400px] border-none shadow-neu-flat rounded-2xl overflow-hidden bg-[var(--card)] shrink-0">
+                <div className="w-full max-w-[400px] border border-[var(--card-border)] rounded-xl overflow-hidden bg-[var(--card)] shrink-0">
                     {previewPlatform === "twitter" ? (
                         <TwitterDraftPreview
                             ticker={draft.ticker}
@@ -163,7 +163,7 @@ export default function LivePreview({
             </div>
 
             {/* Footer info */}
-            <div className="p-4 border-t border-transparent bg-[var(--card)]">
+            <div className="p-4 border-t border-[var(--card-border)] bg-[var(--card)]">
                 <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
                     <span className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse shadow-[0_0_8px_var(--primary)]" />

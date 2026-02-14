@@ -57,12 +57,12 @@ interface Props {
 }
 
 const VOICE_OPTIONS = [
-  { value: "Kore", label: "Kore" },
-  { value: "Puck", label: "Puck" },
-  { value: "Charon", label: "Charon" },
-  { value: "Aoede", label: "Aoede" },
-  { value: "Fenrir", label: "Fenrir" },
-  { value: "Leda", label: "Leda" },
+  { value: "Kore", label: "Pro Anchor (Female)" },
+  { value: "Puck", label: "Energetic Host (Male)" },
+  { value: "Charon", label: "Deep Analyst (Male)" },
+  { value: "Aoede", label: "Warm Narrator (Female)" },
+  { value: "Fenrir", label: "Bold Reporter (Male)" },
+  { value: "Leda", label: "Calm & Polished (Female)" },
 ];
 
 const SPEED_OPTIONS = [1, 1.25, 1.5, 2];
@@ -163,7 +163,7 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
       setError(null);
       setPodcast(null);
       setAudioLoaded(false);
-      
+
       // Clean up previous audio
       if (audioRef.current) {
         audioRef.current.pause();
@@ -173,7 +173,7 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
         URL.revokeObjectURL(blobUrlRef.current);
         blobUrlRef.current = null;
       }
-      
+
       // Reset audio state
       setPlaying(false);
       setCurrentTime(0);
@@ -425,13 +425,12 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
                     <div className="h-3.5 w-3.5 rounded-full border border-[var(--card-border)]" />
                   )}
                   <span
-                    className={`text-xs ${
-                      isDone
-                        ? "text-emerald-400"
-                        : isActive
-                          ? "font-medium text-[var(--foreground)]"
-                          : "text-[var(--text-muted)]"
-                    }`}
+                    className={`text-xs ${isDone
+                      ? "text-emerald-400"
+                      : isActive
+                        ? "font-medium text-[var(--foreground)]"
+                        : "text-[var(--text-muted)]"
+                      }`}
                   >
                     {s.label}
                   </span>
@@ -508,11 +507,10 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
                     Daily Market Briefing
                   </h2>
                   <span
-                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      marketOpen
-                        ? "bg-emerald-500/15 text-emerald-400"
-                        : "bg-[var(--background-tertiary)] text-[var(--text-muted)]"
-                    }`}
+                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${marketOpen
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-[var(--background-tertiary)] text-[var(--text-muted)]"
+                      }`}
                   >
                     {marketOpen && (
                       <span className="relative flex h-1.5 w-1.5">
@@ -546,11 +544,10 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
             <button
               onClick={togglePlay}
               disabled={!audioLoaded}
-              className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full transition ${
-                audioLoaded
-                  ? "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] active:scale-95"
-                  : "bg-[var(--background-tertiary)] text-[var(--text-muted)] cursor-not-allowed"
-              }`}
+              className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full transition ${audioLoaded
+                ? "bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] active:scale-95"
+                : "bg-[var(--background-tertiary)] text-[var(--text-muted)] cursor-not-allowed"
+                }`}
             >
               {!audioLoaded ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -612,11 +609,10 @@ export default function PodcastPlayer({ userId, selectedDate, onDateChange }: Pr
                 <button
                   key={speed}
                   onClick={() => handleSpeedChange(speed)}
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition ${
-                    playbackRate === speed
-                      ? "bg-[var(--primary)] text-white"
-                      : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
-                  }`}
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition ${playbackRate === speed
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                    }`}
                 >
                   {speed}x
                 </button>

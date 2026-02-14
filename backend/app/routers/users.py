@@ -217,6 +217,33 @@ async def update_favorites(user_id: str, body: UpdateFavoritesRequest):
         return {"success": False, "error": str(e)}
 
 
+@router.get("/users/{user_id}/onboarding")
+async def get_onboarding_profile(user_id: str):
+    """Get user's saved onboarding profile data for editing."""
+    sb = get_supabase()
+
+    # Resolve user_id if it's a string alias
+    actual_user_id = user_id
+    if user_id == "demo-user":
+        user_resp = sb.table("users").select("id").eq("email", "demo@winthechat.ai").single().execute()
+        if user_resp.data:
+            actual_user_id = user_resp.data["id"]
+
+    try:
+        resp = sb.table("user_profiles").select("*").eq("user_id", actual_user_id).single().execute()
+        if resp.data:
+            profile_data = resp.data
+            # Remove internal fields the frontend doesn't need
+            profile_data.pop("id", None)
+            profile_data.pop("user_id", None)
+            profile_data.pop("created_at", None)
+            profile_data.pop("updated_at", None)
+            return {"profile": profile_data}
+        return {"profile": None}
+    except Exception:
+        return {"profile": None}
+
+
 @router.post("/users/{user_id}/onboarding")
 async def save_onboarding_profile(user_id: str, profile: OnboardingProfile):
     """Save user onboarding profile data."""
