@@ -36,19 +36,14 @@ export default function PortalLayout({
   return (
     <div className="min-h-screen">
       <nav className="glass sticky top-0 z-[var(--z-fixed)] border-b border-[var(--card-border)]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-          <Link href="/" className="text-lg font-bold tracking-tight transition-colors hover:opacity-80">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 relative">
+          <Link href="/" className="text-lg font-bold tracking-tight transition-colors hover:opacity-80 z-10">
             W<span className="gradient-text">In</span>TheChat
           </Link>
-          <div className="flex items-center gap-4">
-            <PillNav
-              items={navItems}
-              baseColor="#1A1A1A"
-              pillColor="#242424"
-              hoveredPillTextColor="#FFFFFF"
-              pillTextColor="#AAAAAA"
-              initialLoadAnimation={false}
-            />
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <PillNav items={navItems} />
+          </div>
+          <div className="z-10">
             <UserSwitcher />
           </div>
         </div>
