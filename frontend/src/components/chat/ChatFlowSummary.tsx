@@ -241,7 +241,7 @@ export default function ChatFlowSummary({ markdown }: ChatFlowSummaryProps) {
         <div className="mt-3 rounded-lg border border-[var(--card-border)] overflow-hidden">
             <div className="px-3 py-1.5 border-b border-[var(--card-border)] bg-[var(--background)]">
                 <span className="text-[10px] font-semibold uppercase text-[var(--muted)]">
-                    📊 Summary
+                    Summary
                 </span>
             </div>
             <div style={{ height: Math.min(flowHeight + 60, 700), width: "100%" }}>
