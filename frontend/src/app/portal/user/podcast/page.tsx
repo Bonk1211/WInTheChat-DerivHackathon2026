@@ -158,7 +158,7 @@ export default function PodcastPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 h-[calc(100vh-6rem)] w-full max-w-[1600px] mx-auto overflow-hidden p-1">
+    <div className="flex flex-col gap-6 h-[calc(100vh-6rem)] w-full mx-auto overflow-hidden p-1">
       {/* Top Row: 3 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 flex-grow min-h-0">
         {/* Main Player / Generator (Left) */}
