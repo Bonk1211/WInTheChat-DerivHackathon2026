@@ -24,7 +24,10 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
     const initial = userName.charAt(0).toUpperCase();
 
     return (
-        <div className="bg-white rounded-lg border border-[#e0e0e0] w-full max-w-[555px] mx-auto font-['-apple-system','BlinkMacSystemFont','Segoe UI',sans-serif] shadow-sm">
+        <div
+            className="bg-white rounded-lg border border-[#e0e0e0] w-full max-w-[555px] mx-auto shadow-sm"
+            style={{ fontFamily: '-apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Fira Sans", Ubuntu, Oxygen, "Oxygen Sans", Cantarell, "Droid Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Lucida Grande", Helvetica, Arial, sans-serif' }}
+        >
             {/* Header */}
             <div className="p-4 pb-0">
                 <div className="flex gap-2">
@@ -82,6 +85,10 @@ export default function LinkedInDraftPreview({ ticker, changePct, content, hasht
                         src={imageUrl}
                         alt={`Generated for ${ticker}`}
                         className="w-full h-[280px] object-cover"
+                        onError={(e) => {
+                            console.error("Image load error:", e);
+                            e.currentTarget.style.display = 'none'; // simple fallback
+                        }}
                     />
                 ) : (
                     <div className={`w-full h-[280px] flex items-center justify-center ${isPositive ? "bg-gradient-to-br from-green-50 to-white" : "bg-gradient-to-br from-red-50 to-white"}`}>

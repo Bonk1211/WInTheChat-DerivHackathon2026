@@ -80,6 +80,10 @@ export default function TwitterDraftPreview({ ticker, changePct, content, hashta
                                     src={imageUrl}
                                     alt={`Generated for ${ticker}`}
                                     className="w-full h-[200px] object-cover"
+                                    onError={(e) => {
+                                        console.error("Image load error:", e);
+                                        e.currentTarget.style.display = 'none'; // simple fallback
+                                    }}
                                 />
                             ) : (
                                 <div className={`w-full h-[200px] flex items-center justify-center ${isPositive ? "bg-gradient-to-br from-green-900/40 to-black" : "bg-gradient-to-br from-red-900/40 to-black"}`}>

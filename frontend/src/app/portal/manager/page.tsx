@@ -6,7 +6,7 @@ import GenerationSettings from "@/components/manager/GenerationSettings";
 import LivePreview from "@/components/manager/LivePreview";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
-import { generateCaption, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
+import { generateCaption, generateCaptionStream, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft, postToLinkedIn } from "@/lib/api";
 import {
   GeneratedMediaItem,
   loadGeneratedMedia,
@@ -15,6 +15,7 @@ import {
 } from "@/components/manager/PreviouslyGenerated";
 import { Zap, Loader2, Wifi, WifiOff } from "lucide-react";
 import { getActiveUserName } from "@/lib/user";
+import ThemeToggle from "@/components/manager/ThemeToggle";
 
 interface Draft {
   id: string;
@@ -153,8 +154,26 @@ function parseContentText(raw: unknown): string {
 
 export default function ManagerPortal() {
   const [ticker, setTicker] = useState("NVDA");
-  const [persona, setPersona] = useState("neutral");
+  const [persona, setPersona] = useState("calm_analyst");
   const userName = getActiveUserName() || "WInTheChat";
+
+  // Theme state
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    localStorage.setItem("theme", newTheme);
+  };
 
   // Draft state — starts empty, populated by real events
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -173,6 +192,9 @@ export default function ManagerPortal() {
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [generatedMedia, setGeneratedMedia] = useState<GeneratedMediaItem[]>([]);
+  const [linkedinPosting, setLinkedinPosting] = useState(false);
+  const [linkedinResult, setLinkedinResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [generationLogs, setGenerationLogs] = useState<string[]>([]);
 
   // Load gallery from localStorage on mount
   useEffect(() => {
@@ -297,20 +319,27 @@ export default function ManagerPortal() {
         // const rawContent = (response as any).draft?.content;
         // const newContent = rawContent ? parseContentText(rawContent) : currentDraft.content;
         const rewritePrompt = `Rewrite the following social media post about ${currentDraft.ticker}.\n\nOriginal post:\n${currentDraft.content}\n\nInstructions: ${repromptText}\n\nOutput ONLY the final post text.`;
-        const response = await generateCaption({
-          prompt: rewritePrompt,
-          persona,
-          platform: currentDraft.platform,
-          ticker: currentDraft.ticker,
-        });
-        const newContent = response.content || currentDraft.content;
-        // ── END DEMO HACK ──
-        setDrafts(prev => prev.map(d =>
-          d.id === currentDraft.id
-            ? { ...d, content: newContent }
-            : d
-        ));
-        setRepromptText("");
+
+        setGenerationLogs([]);
+        await generateCaptionStream(
+          {
+            prompt: rewritePrompt,
+            persona,
+            platform: currentDraft.platform,
+            ticker: currentDraft.ticker,
+          },
+          (step) => setGenerationLogs((prev) => [...prev, step]),
+          (result) => {
+            const newContent = result.content || currentDraft.content;
+            setDrafts(prev => prev.map(d =>
+              d.id === currentDraft.id
+                ? { ...d, content: newContent }
+                : d
+            ));
+            setRepromptText("");
+          },
+          (error) => console.error("Reprompt failed", error)
+        );
       } else if (repromptMode === "poster") {
         setIsGeneratingImage(true);
         const response = await generateImage({
@@ -387,27 +416,37 @@ export default function ManagerPortal() {
   const handleGenerateCaption = async () => {
     if (!repromptText.trim()) return;
     setActionLoading(true);
+    setGenerationLogs([]);
     try {
-      const response = await generateCaption({
-        prompt: repromptText,
-        persona,
-        platform: "x",
-        ticker,
-      });
-      const newDraft: Draft = {
-        id: `generated-${Date.now()}`,
-        ticker,
-        platform: "x",
-        persona,
-        content: response.content,
-        status: "pending",
-      };
-      setDrafts(prev => [newDraft, ...prev]);
-      setCompletedIds(new Set());
-      setRepromptText("");
+      await generateCaptionStream(
+        {
+          prompt: repromptText,
+          persona,
+          platform: "x",
+          ticker,
+        },
+        (step) => setGenerationLogs((prev) => [...prev, step]),
+        (result) => {
+          const newDraft: Draft = {
+            id: `generated-${Date.now()}`,
+            ticker,
+            platform: "x",
+            persona,
+            content: result.content,
+            status: "pending",
+          };
+          setDrafts(prev => [newDraft, ...prev]);
+          setCompletedIds(new Set());
+          setRepromptText("");
+          setActionLoading(false);
+        },
+        (error) => {
+          console.error("Caption generation failed", error);
+          setActionLoading(false);
+        }
+      );
     } catch (error) {
       console.error("Caption generation failed", error);
-    } finally {
       setActionLoading(false);
     }
   };
@@ -511,97 +550,138 @@ export default function ManagerPortal() {
     }
   };
 
+  const handlePostLinkedIn = async () => {
+    if (!currentDraft) return;
+    setLinkedinPosting(true);
+    setLinkedinResult(null);
+    try {
+      const res = await postToLinkedIn(currentDraft.content, currentDraft.imageUrl);
+      if (res.success) {
+        setLinkedinResult({ type: "success", message: "Posted to LinkedIn successfully!" });
+      } else {
+        setLinkedinResult({ type: "error", message: res.message || "Failed to post to LinkedIn" });
+      }
+    } catch (e) {
+      setLinkedinResult({ type: "error", message: e instanceof Error ? e.message : "Failed to post to LinkedIn" });
+    } finally {
+      setLinkedinPosting(false);
+    }
+  };
+
   return (
-    <div className="space-y-4 h-[calc(100vh-8rem)]">
+    <div className={`neumorphic ${theme === "dark" ? "dark" : ""} bg-[var(--background)] text-[var(--foreground)] min-h-screen p-6 space-y-6 flex flex-col font-mono transition-colors duration-300`}>
       {/* Top controls */}
-      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-6 py-4 shadow-[var(--shadow-s)]">
-
+      <div className="flex items-center justify-between rounded-3xl bg-[var(--card)] px-8 py-5 shadow-neu-flat">
+        {/* ... (unchanged) */}
         {/* Left: Title & Status */}
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">Content Manager</h1>
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[var(--background)] shadow-neu-pressed flex items-center justify-center text-[var(--primary)]">
+              <Zap className="w-5 h-5" />
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-[var(--foreground)]">Content Manager</h1>
+          </div>
 
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${connected
-            ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-            : "bg-red-500/10 text-red-600 border-red-500/20"
+          <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors ${connected
+            ? "text-emerald-600 shadow-neu-pressed"
+            : "text-red-500 shadow-neu-pressed"
             }`}>
             {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-            <span>{connected ? "Live" : "Offline"}</span>
+            <span>{connected ? "System Online" : "Offline"}</span>
           </div>
+
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>
 
-        {/* Right: Post Actions */}
-        <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--background-secondary)] text-sm font-medium text-[var(--foreground)] transition-colors">
-            Post
-            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-            </svg>
-          </button>
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--background-secondary)] text-sm font-medium text-[var(--foreground)] transition-colors">
-            Post
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
-              <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-            </svg>
-          </button>
-        </div>
+        {/* Right: Post Actions - REMOVED (moved to LivePreview) */}
+        <div className="hidden"></div>
       </div>
 
+      {linkedinResult && (
+        <div
+          className={`flex items-center justify-between rounded-2xl p-4 text-sm font-medium shadow-neu-pressed ${linkedinResult.type === "success"
+            ? "text-emerald-600 bg-emerald-50/50"
+            : "text-red-500 bg-red-50/50"
+            }`}
+        >
+          <span>{linkedinResult.message}</span>
+          <button
+            onClick={() => setLinkedinResult(null)}
+            className="ml-4 text-xs opacity-70 hover:opacity-100 transition-opacity uppercase font-bold"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {analysisError && (
-        <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-2xl p-4 text-sm text-[var(--danger)] bg-red-50/50 shadow-neu-pressed font-medium">
           {analysisError}
         </div>
       )}
 
-      {/* Main content: 3-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100%-5rem)]">
-        {/* Left: Event Feed */}
-        <div className="lg:col-span-3 flex flex-col min-h-0">
+      {/* Main content: Vertical layout */}
+      <div className="flex flex-col gap-6 flex-1">
+        {/* Top: Event Feed (horizontal) */}
+        <div className="flex-none h-48 min-h-0">
           <EventFeed
             events={events}
             pastEvents={pastEvents}
             onEventSelect={handleEventSelect}
             selectedEventId={selectedEventId}
             loading={eventsLoading}
+            orientation="horizontal"
           />
         </div>
 
-        {/* Middle: Generation Settings */}
-        <div className="lg:col-span-4 flex flex-col min-h-0">
-          <GenerationSettings
-            draft={currentDraft}
-            isGeneratingImage={isGeneratingImage}
-            isGeneratingVideo={isGeneratingVideo}
-            repromptMode={repromptMode}
-            setRepromptMode={setRepromptMode}
-            selectedStyle={selectedStyle}
-            setSelectedStyle={setSelectedStyle}
-            repromptText={repromptText}
-            setRepromptText={setRepromptText}
-            onReprompt={handleReprompt}
-            onGenerateCaption={handleGenerateCaption}
-            onGenerateImage={handleGenerateImage}
-            onGenerateVideo={handleGenerateVideo}
-            onContentChange={handleContentChange}
-            onApprove={handleApprove}
-            onDecline={handleDecline}
-            actionLoading={actionLoading}
-            persona={persona}
-            onPersonaChange={setPersona}
-            generatedMedia={generatedMedia}
-            onSelectFromGallery={handleSelectFromGallery}
-            onDeleteFromGallery={handleDeleteFromGallery}
-          />
-        </div>
+        {/* Bottom: Generation Settings & Live Preview (50/50 split) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-0">
+          {/* Left: Generation Settings */}
+          <div className="flex flex-col min-h-0">
+            <GenerationSettings
+              draft={currentDraft}
+              isGeneratingImage={isGeneratingImage}
+              isGeneratingVideo={isGeneratingVideo}
+              repromptMode={repromptMode}
+              setRepromptMode={setRepromptMode}
+              selectedStyle={selectedStyle}
+              setSelectedStyle={setSelectedStyle}
+              repromptText={repromptText}
+              setRepromptText={setRepromptText}
+              onReprompt={handleReprompt}
+              onGenerateCaption={handleGenerateCaption}
+              onGenerateImage={handleGenerateImage}
+              onGenerateVideo={handleGenerateVideo}
+              onContentChange={handleContentChange}
+              onApprove={handleApprove}
+              onDecline={handleDecline}
+              actionLoading={actionLoading}
+              persona={persona}
+              onPersonaChange={setPersona}
+              generatedMedia={generatedMedia}
+              onSelectFromGallery={handleSelectFromGallery}
+              onDeleteFromGallery={handleDeleteFromGallery}
+              generationLogs={generationLogs}
+            />
+          </div>
 
-        {/* Right: Live Preview */}
-        <div className="lg:col-span-5 flex flex-col min-h-0">
-          <LivePreview
-            draft={currentDraft}
-            hashtags={[]}
-            loading={false}
-            userName={userName}
-            userHandle={`@${userName.toLowerCase().replace(/\s+/g, "")}`}
-          />
+          {/* Right: Live Preview */}
+          <div className="flex flex-col min-h-0">
+            <LivePreview
+              draft={currentDraft}
+              hashtags={[]}
+              loading={false}
+              userName={userName}
+              userHandle={`@${userName.toLowerCase().replace(/\s+/g, "")}`}
+              onPostTwitter={() => {
+                // Mock Twitter post for now
+                setLinkedinResult({ type: "success", message: "Posted to X successfully!" });
+                setTimeout(() => setLinkedinResult(null), 3000);
+              }}
+              onPostLinkedIn={handlePostLinkedIn}
+              isPosting={linkedinPosting}
+            />
+          </div>
         </div>
       </div>
     </div>

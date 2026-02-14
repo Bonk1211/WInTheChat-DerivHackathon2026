@@ -72,7 +72,7 @@ export interface ContentDraft {
   correlation_score: number;
   correlation_justification: string;
   platform: "x" | "linkedin";
-  persona: "buffett" | "trump" | "burry";
+  persona: "calm_analyst" | "data_nerd" | "trading_coach";
   content: string;
   status: "pending" | "approved" | "declined";
   analysis_context?: Record<string, unknown>;

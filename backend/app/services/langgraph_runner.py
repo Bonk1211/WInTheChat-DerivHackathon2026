@@ -132,7 +132,7 @@ def _save_newsletters(sb, result: dict, event_id: str, ticker: str, user_id: str
     return saved
 
 
-async def run_analysis(ticker: str, user_id: str, persona: str = "buffett") -> dict[str, Any]:
+async def run_analysis(ticker: str, user_id: str, persona: str = "calm_analyst") -> dict[str, Any]:
     """Run the full LangGraph analysis pipeline."""
     task_id = str(uuid.uuid4())
 
@@ -192,7 +192,7 @@ async def run_analysis(ticker: str, user_id: str, persona: str = "buffett") -> d
 async def run_analysis_with_event(
     ticker: str,
     user_id: str,
-    persona: str = "buffett",
+    persona: str = "calm_analyst",
     event_id: str = "",
     change_pct: float = 0.0,
 ) -> dict[str, Any]:

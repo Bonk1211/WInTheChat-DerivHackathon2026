@@ -33,7 +33,11 @@ export function useWebSocket(url?: string) {
         reconnectTimeout.current = setTimeout(connect, 3000);
       };
 
-      ws.onerror = () => ws.close();
+      ws.onerror = (e) => {
+        // Prevent [object Event] errors from crashing the app
+        console.error("WebSocket error observed:", e);
+        ws.close();
+      };
     } catch {
       // Will retry via onclose
     }
