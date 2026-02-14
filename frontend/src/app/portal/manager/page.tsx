@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import EventFeed from "@/components/manager/EventFeed";
 import GenerationSettings from "@/components/manager/GenerationSettings";
 import LivePreview from "@/components/manager/LivePreview";
+import StatusCard from "@/components/manager/StatusCard";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useAnalysis } from "@/hooks/useAnalysis";
 import { generateCaption, generateCaptionStream, generateImage, generateVideo, getEvents, getEventDetail, updateContentDraft } from "@/lib/api";
@@ -575,15 +576,18 @@ export default function ManagerPortal() {
   return (
     <div className="space-y-6 flex flex-col">
       {/* Top controls */}
-      <div className="flex items-center justify-between rounded-xl bg-[var(--card)] border border-[var(--card-border)] px-8 py-5">
+      <div className="flex items-center justify-between rounded-xl bg-[var(--card)] border border-[var(--card-border)] px-8 py-5 shadow-sm">
         {/* ... (unchanged) */}
         {/* Left: Title & Status */}
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[var(--background-tertiary)] flex items-center justify-center text-[var(--primary)]">
-              <Zap className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]">
+              <Zap className="w-5 h-5 fill-current" />
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-[var(--foreground)]">Content Manager</h1>
+            <div>
+              <h1 className="text-xl font-black tracking-tight text-[var(--foreground)] leading-none">Content Manager</h1>
+              <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider">AI-powered asset generation suite</p>
+            </div>
           </div>
 
           <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors border border-[var(--card-border)] ${connected
@@ -626,15 +630,37 @@ export default function ManagerPortal() {
 
       {/* Main content: Vertical layout */}
       <div className="flex flex-col gap-6 flex-1">
-        {/* Top: Event Feed (horizontal) */}
-        <div className="flex-none h-48 min-h-0">
-          <EventFeed
-            events={events}
-            pastEvents={pastEvents}
-            onEventSelect={handleEventSelect}
-            selectedEventId={selectedEventId}
-            loading={eventsLoading}
-            orientation="horizontal"
+        {/* Top: Status Cards (replaces Event Feed) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <StatusCard
+            ticker="NVDA"
+            name="NVIDIA CORP"
+            changePct={-18.4}
+            timeframe="3h"
+            status="Price Drop Alert"
+            isPositive={false}
+            selected={selectedEventId === "evt-001"}
+            onSelect={() => handleEventSelect("evt-001")}
+          />
+          <StatusCard
+            ticker="AAPL"
+            name="APPLE INC"
+            changePct={1.5}
+            timeframe="1d"
+            status="Earnings Beat"
+            isPositive={true}
+            selected={selectedEventId === "evt-002"}
+            onSelect={() => handleEventSelect("evt-002")}
+          />
+          <StatusCard
+            ticker="TSLA"
+            name="TESLA INC"
+            changePct={-7.3}
+            timeframe="2h"
+            status="Volatile"
+            isPositive={false}
+            selected={selectedEventId === "evt-003"}
+            onSelect={() => handleEventSelect("evt-003")}
           />
         </div>
 
@@ -686,6 +712,8 @@ export default function ManagerPortal() {
               }}
               onPostLinkedIn={handlePostLinkedIn}
               isPosting={linkedinPosting}
+              isGeneratingImage={isGeneratingImage}
+              isGeneratingVideo={isGeneratingVideo}
             />
           </div>
         </div>

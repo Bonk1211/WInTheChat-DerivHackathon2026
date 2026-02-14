@@ -10,6 +10,7 @@ import PreviouslyGenerated, {
     removeGeneratedMedia,
 } from "./PreviouslyGenerated";
 import { generateImage, generateVideo } from "@/lib/api";
+import { Bot, FileText, Loader2, RefreshCw, Sparkles, Film, Image, Send, Plus } from "lucide-react";
 
 // Mock API function for demo
 const mockUpdateDraft = async (id: string, updates: any) => {
@@ -271,7 +272,7 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
             <div className="p-4 border-b border-[var(--card-border)] flex justify-between items-center bg-[var(--background-secondary)]">
                 <div className="flex items-center gap-4">
                     <h2 className="font-medium text-[var(--foreground)] flex items-center gap-2">
-                        <span className="text-purple-500">🤖</span>
+                        <Bot className="w-5 h-5 text-purple-500" />
                         Content Drafts
                     </h2>
                     <span className="px-2 py-0.5 rounded-full bg-[var(--warning)]/10 text-[var(--warning)] text-xs border border-[var(--warning)]/20">
@@ -317,7 +318,7 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                         <div>
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-2">
-                                    <span>📝</span>
+                                    <FileText className="w-4 h-4" />
                                     Generated Drafts
                                 </h3>
                                 <div className="flex gap-2">
@@ -375,15 +376,15 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                     >
                                         {isGeneratingImage ? (
                                             <>
-                                                <span className="animate-spin">🍌</span> Generating Image...
+                                                <Loader2 className="w-4 h-4 animate-spin" /> Generating Image...
                                             </>
                                         ) : currentDraft.imageUrl ? (
                                             <>
-                                                <span>🔄</span> Regenerate Image
+                                                <RefreshCw className="w-4 h-4" /> Regenerate Image
                                             </>
                                         ) : (
                                             <>
-                                                <span>✨</span> Generate Image
+                                                <Sparkles className="w-4 h-4" /> Generate Image
                                             </>
                                         )}
                                     </button>
@@ -400,17 +401,17 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                     >
                                         {isGeneratingVideo ? (
                                             <>
-                                                <span className="animate-spin">🎬</span>
+                                                <Loader2 className="w-4 h-4 animate-spin" />
                                                 <span>Generating Video...</span>
                                                 <span className="text-[10px] text-[var(--text-muted)] ml-1">(~1-2 min)</span>
                                             </>
                                         ) : currentDraft.videoUrl ? (
                                             <>
-                                                <span>🔄</span> Regenerate Video
+                                                <RefreshCw className="w-4 h-4" /> Regenerate Video
                                             </>
                                         ) : (
                                             <>
-                                                <span>🎬</span> Generate Video
+                                                <Film className="w-4 h-4" /> Generate Video
                                             </>
                                         )}
                                     </button>
@@ -438,7 +439,7 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                 ) : (
                     <div className="flex flex-col items-center gap-3 py-16 text-center">
                         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--background-tertiary)]">
-                            <span className="text-2xl text-[var(--text-muted)]">+</span>
+                            <Plus className="w-8 h-8 text-[var(--text-muted)]" />
                         </div>
                         <p className="text-lg font-medium text-[var(--text-secondary)]">No content drafts yet</p>
                         <p className="text-sm text-[var(--text-muted)]">
@@ -458,30 +459,30 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                             <div className="bg-[var(--background)] p-1 rounded-lg border border-[var(--card-border)] flex gap-1">
                                 <button
                                     onClick={() => setRepromptMode("caption")}
-                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${repromptMode === "caption"
+                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${repromptMode === "caption"
                                         ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
                                         : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                                         }`}
                                 >
-                                    📝 Caption
+                                    <FileText className="w-3.5 h-3.5" /> Caption
                                 </button>
                                 <button
                                     onClick={() => setRepromptMode("poster")}
-                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${repromptMode === "poster"
+                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${repromptMode === "poster"
                                         ? "bg-[var(--card)] shadow-sm text-[var(--foreground)]"
                                         : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                                         }`}
                                 >
-                                    🖼️ Poster
+                                    <Image className="w-3.5 h-3.5" /> Poster
                                 </button>
                                 <button
                                     onClick={() => setRepromptMode("video")}
-                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${repromptMode === "video"
+                                    className={`px-3 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 ${repromptMode === "video"
                                         ? "bg-purple-500/10 shadow-sm text-purple-400 border border-purple-500/20"
                                         : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
                                         }`}
                                 >
-                                    🎬 Video
+                                    <Film className="w-3.5 h-3.5" /> Video
                                 </button>
                             </div>
                         </div>
@@ -507,14 +508,14 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                 disabled={actionLoading || isGenerating || !repromptText.trim()}
                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors disabled:opacity-50"
                             >
-                                ➤
+                                <Send className="w-4 h-4" />
                             </button>
                         </div>
 
                         {/* Video Generation Progress Indicator */}
                         {isGeneratingVideo && (
                             <div className="flex items-center gap-2 text-xs text-purple-400 bg-purple-500/5 border border-purple-500/10 rounded-lg px-3 py-2 animate-pulse">
-                                <span className="animate-spin">🎬</span>
+                                <Loader2 className="w-4 h-4 animate-spin" />
                                 <span>Generating video with Veo 3... this may take 1-2 minutes</span>
                                 <div className="ml-auto flex gap-1">
                                     {[0, 1, 2].map(i => (
@@ -535,7 +536,7 @@ export default function ContentDraftsPanel({ drafts, loading, onUpdated }: Props
                                 disabled={actionLoading || isGenerating}
                                 className="px-4 py-2 rounded-lg border border-[var(--card-border)] text-[var(--foreground)] bg-[var(--background)] hover:bg-[var(--background-tertiary)] text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
                             >
-                                🔄 {repromptMode === "caption" ? "Reprompt" : "Generate"}
+                                <RefreshCw className="w-4 h-4" /> {repromptMode === "caption" ? "Reprompt" : "Generate"}
                             </button>
                             <button
                                 onClick={() => handleAction("declined")}
