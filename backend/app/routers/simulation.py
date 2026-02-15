@@ -48,7 +48,7 @@ LONG_TERM_UP = (
 
 LONG_TERM_DOWN = (
     "<b>🚨 {ticker} Event Triggered Alert</b>\n\n"
-    "💰 Current Price: $416.48 (-5.0%) in 1 minute\n"
+    "💰 Current Price: $396.57 (-5.0%) in 1 minute\n"
     "<i>Last updated: 2 mins ago | NYSE real-time</i>\n\n"
     "<b>📊 Metrics Check</b>\n\n"
     "🔴 P/E: 65.1 (Sector avg: 12.3)\n"
@@ -111,7 +111,7 @@ SHORT_TERM_UP = (
 
 SHORT_TERM_DOWN = (
     "<b>🔥 {ticker} Scalp Alert - Sharp Decline</b>\n\n"
-    "💰 Current Price: $416.48 (-5.0%) in 15 min\n"
+    "💰 Current Price: $396.57 (-5.0%) in 15 min\n"
     "Last updated: 30 sec ago | NYSE real-time\n\n"
     "<b>📊 Technical Check</b>\n\n"
     "✅ EMA 9 Slope: -48° (&lt;-45° confirmed)\n"
@@ -132,10 +132,10 @@ SHORT_TERM_DOWN = (
     "(good risk management last 30 days).\n\n"
     "Current Setup: BOUNCE PLAY ⚡\n\n"
     "<b>Recommended Actions:</b>\n\n"
-    "💵 Entry: Limit $412.80 (near support/EMA 9)\n"
-    "🎯 Take Profit: $418.95 (+1.5%)\n"
-    "🛑 Stop Loss: $410.75 (-0.5%)\n"
-    "⏰ Max Hold: 1-3 hours (HARD STOP)\n\n"
+    "💵 Entry: Limit $393.07 (near support/EMA 9)\n"
+    "🎯 Take Profit: $398.97 (+1.5%)\n"
+    "🛑 Stop Loss: $391.10 (-0.5%)\n"
+    "⏰ Max Hold: 60-90 minutes (High volatility zone)\n\n"
     "⚠️ For You Specifically: This is a dead-cat bounce, "
     "NOT a reversal. Take your scalp and exit. Don't get greedy.\n\n"
     "<i>Powered by WIntheChat | DYOR</i>\n"
