@@ -9,10 +9,12 @@ import MarketMoodGauge from "@/components/podcast/MarketMoodGauge";
 import PodcastHistory from "@/components/podcast/PodcastHistory";
 import FeaturedBriefings from "@/components/podcast/FeaturedBriefings";
 
+const DEFAULT_PODCAST_ID = "cc956619-032c-4fae-9300-ece87e1f8fd6"; // Latest podcast ID for faster loading
+
 export default function PodcastPage() {
   const userId = getActiveUserId();
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedPodcastId, setSelectedPodcastId] = useState<string | null>(null);
+  const [selectedPodcastId, setSelectedPodcastId] = useState<string | null>(DEFAULT_PODCAST_ID);
 
   // Podcast Data State
   const [podcast, setPodcast] = useState<PodcastData | null>(null);
