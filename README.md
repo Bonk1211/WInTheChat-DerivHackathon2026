@@ -2,9 +2,11 @@
 
 > **"Precision in every trade. Intelligence in every decision."**
 
-An institutional-grade AI trading assistant that combines real-time market analysis, behavioral coaching, and automated fact-checking to help retail traders make informed decisions.
+A hackathon prototype of an AI trading research assistant that combines real-time market analysis, behavioral coaching, and automated fact-checking to help retail traders make informed decisions.
 
 ---
+
+> Research demonstration; not investment advice or a production trading system.
 
 ## 🎯 The Problem
 
@@ -19,7 +21,7 @@ Retail traders face a "Triple Threat" disadvantage:
 An **AI-Powered Event-Driven System** that:
 - Detects statistical price anomalies in real-time
 - Correlates news events with price movements
-- Fact-checks all claims against multiple independent sources
+- Attempts to cross-check generated claims against independent sources
 - Provides personalized behavioral coaching based on your trading patterns
 - Generates verified, ready-to-share market analysis content
 - Remembers past conversations for contextual, personalized advice
@@ -610,7 +612,7 @@ npm run dev
 7. **Real-Time Updates** - WebSocket broadcasting for live UI updates
 8. **Multi-Modal AI** - Text generation + editorial image creation
 9. **Behavioral Analytics** - Personalized coaching based on individual trading patterns
-10. **Production-Ready** - Error handling, fallbacks, retry logic, human review paths
+10. **Reliability features** - Error handling, fallbacks, retry logic, human review paths
 
 ---
 
@@ -627,4 +629,5 @@ npm run dev
 ## Built For
 
 **Deriv AI Hackathon 2026**
+
 
